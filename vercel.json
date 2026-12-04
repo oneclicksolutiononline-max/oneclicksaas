@@ -28,6 +28,12 @@
   "installCommand": "npm install --no-audit --no-fund",
   "rewrites": [
     {
+      "source": "/p/:token",
+      "destination": "/api/pay?token=:token"
+    }
+  ],
+  "redirects": [
+    {
       "source": "/",
       "has": [
         {
@@ -35,7 +41,8 @@
           "value": "pay.oneclicksolution.online"
         }
       ],
-      "destination": "/api/pay"
+      "destination": "/api/pay",
+      "permanent": false
     },
     {
       "source": "/index.html",
@@ -45,11 +52,8 @@
           "value": "pay.oneclicksolution.online"
         }
       ],
-      "destination": "/api/pay"
-    },
-    {
-      "source": "/p/:token",
-      "destination": "/api/pay?token=:token"
+      "destination": "/api/pay",
+      "permanent": false
     }
   ]
 }
