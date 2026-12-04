@@ -1,0 +1,17 @@
+create table public.saas_license_clients(id uuid primary key default gen_random_uuid(),product_id uuid not null references public.saas_products(id),label text not null check(length(trim(label)) between 1 and 100),token_hash text not null unique check(token_hash ~ '^[a-f0-9]{64}$'),enabled boolean not null default true,created_at timestamptz not null default now(),expires_at timestamptz not null default now()+interval '90 days',check(expires_at>created_at and expires_at<=created_at+interval '365 days'));
+alter table public.saas_license_clients enable row level security;
+revoke all on public.saas_license_clients from public,anon,authenticated;
+grant select(id,product_id,label,enabled,created_at,expires_at) on public.saas_license_clients to authenticated;
+grant insert(product_id,label,token_hash) on public.saas_license_clients to authenticated;
+grant update(enabled) on public.saas_license_clients to authenticated;
+grant select on public.saas_license_clients to service_role;
+create policy license_admin_read on public.saas_license_clients for select to authenticated using(exists(select 1 from public.saas_admins a where a.user_id=(select auth.uid()) and a.enabled) and (select auth.jwt()->>'aal')='aal2');
+create policy license_admin_create on public.saas_license_clients for insert to authenticated with check(exists(select 1 from public.saas_admins a where a.user_id=(select auth.uid()) and a.enabled) and (select auth.jwt()->>'aal')='aal2');
+create policy license_admin_revoke on public.saas_license_clients for update to authenticated using(exists(select 1 from public.saas_admins a where a.user_id=(select auth.uid()) and a.enabled) and (select auth.jwt()->>'aal')='aal2') with check(not enabled and exists(select 1 from public.saas_admins a where a.user_id=(select auth.uid()) and a.enabled) and (select auth.jwt()->>'aal')='aal2');
+create trigger audit_change after insert or update or delete on public.saas_license_clients for each row execute function saas_private.audit_change();
+grant select on public.saas_companies,public.saas_products,public.saas_plans,public.saas_subscriptions to service_role;
+create function public.saas_license_check(p_token_hash text,p_company_code text) returns jsonb language sql stable security invoker set search_path='' as $$ select coalesce((select jsonb_build_object('allowed',true,'company_id',c.id,'product_code',p.code,'employee_limit',least(s.licensed_users,l.employee_limit),'features',l.features,'valid_until',least(s.ends_at,k.expires_at),'checked_at',now()) from public.saas_license_clients k join public.saas_products p on p.id=k.product_id join public.saas_subscriptions s on s.product_id=p.id join public.saas_companies c on c.id=s.company_id join public.saas_plans l on l.id=s.plan_id and l.product_id=p.id where k.token_hash=p_token_hash and k.enabled and k.expires_at>now() and c.code=p_company_code and c.status='active' and p.active and l.active and s.state in ('active','trial') and s.starts_at<=now() and s.ends_at>now() limit 1),'{"allowed":false}'::jsonb) $$;
+revoke all on function public.saas_license_check(text,text) from public,anon,authenticated;
+grant execute on function public.saas_license_check(text,text) to service_role;
+revoke insert on public.saas_documents from authenticated;
+grant insert(company_id,filename,mime_type,size_bytes,category) on public.saas_documents to authenticated;
