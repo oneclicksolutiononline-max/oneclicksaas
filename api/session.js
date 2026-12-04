@@ -14,9 +14,9 @@ const token=action==="remember"?body.refresh_token:readCookie(req);if(typeof tok
 const reply=await auth("/auth/v1/token?grant_type=refresh_token",{refresh_token:token});if(!reply.ok){if(reply.status===429||reply.status>=500)return res.status(503).json({error:"Authentication temporarily unavailable"});res.setHeader("Set-Cookie",cookie("",0));return res.status(401).json({error:"Sign in required"})}
 const session=await reply.json();const c=claims(session.access_token);const end=deadline(c);const remaining=end-Date.now()/1000;
 if(remaining<=0||!session.refresh_token||c.role!=="authenticated"){res.setHeader("Set-Cookie",cookie("",0));return res.status(401).json({error:"Fresh MFA required"})}
-const admin=await fetch(BASE+"/rest/v1/saas_admins?select=user_id&enabled=eq.true&limit=1",{headers:{apikey:KEY,Authorization:"Bearer "+session.access_token},signal:AbortSignal.timeout(10000),cache:"no-store"});
+const admin=await auth("/rest/v1/rpc/saas_my_access",{},session.access_token);
 if(!admin.ok)return res.status(503).json({error:"Authorization check unavailable"});
-if(!(await admin.json()).length){res.setHeader("Set-Cookie",cookie("",0));return res.status(403).json({error:"Not authorized"})}
+const profile=await admin.json();if(!profile?.enabled||profile.must_change_password||!["super_admin","staff"].includes(profile.kind)||profile.kind==="staff"&&!profile.session_valid){res.setHeader("Set-Cookie",cookie("",0));return res.status(403).json({error:"Not authorized"})}
 res.setHeader("Set-Cookie",cookie(session.refresh_token,remaining));return res.status(200).json({access_token:session.access_token,expires_at:c.exp,remember_until:end});
 }catch{return res.status(503).json({error:"Session service unavailable"})}
 };
