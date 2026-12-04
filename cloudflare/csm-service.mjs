@@ -16,14 +16,34 @@ export function createCsmService(db){
  if(!db||typeof db.batch!=="function")fail("CSM_DB_NOT_BOUND");
  return {
  async createPlan(actor,input){
-  const a=actorId(actor),id=crypto.randomUUID(),pcode=code(input.plan_code),name=clean(input.display_name,128),employees=integer(input.employee_limit,0,1000000),storage=integer(input.storage_bytes);
-  await db.batch([stmt(db,"INSERT INTO csm_plan_versions(id,plan_code,version,display_name,employee_limit,storage_bytes) SELECT ?,?,COALESCE(MAX(version),0)+1,?,?,? FROM csm_plan_versions WHERE plan_code=?",id,pcode,name,employees,storage,pcode),audit(db,crypto.randomUUID(),null,a,"plan.version.create",{id,plan_code:pcode,employee_limit:employees,storage_bytes:storage})]);
+  const a=actorId(actor),id=crypto.randomUUID(),pcode=code(input.plan_code),name=clean(input.display_name,128),employees=integer(input.employee_limit,1,1000000),storage=integer(input.storage_bytes),price=integer(input.price_minor,1),months=integer(input.billing_months,1,12),mode=input.pricing_mode;
+  if(!["BASIC","STANDARD","PREMIUM"].includes(pcode)||![1,3,6,12].includes(months)||!["per_company","per_employee"].includes(mode))fail("CSM_INVALID_PLAN_TERMS");
+  await db.batch([
+   stmt(db,"INSERT INTO csm_plan_versions(id,plan_code,version,display_name,employee_limit,storage_bytes) SELECT ?,?,COALESCE(MAX(version),0)+1,?,?,? FROM csm_plan_versions WHERE plan_code=?",id,pcode,name,employees,storage,pcode),
+   stmt(db,"INSERT INTO csm_plan_version_terms(plan_version_id,price_minor,billing_months,pricing_mode) VALUES(?,?,?,?)",id,price,months,mode),
+   stmt(db,"INSERT INTO csm_plan_version_features(plan_version_id,feature_key,enabled) SELECT ?,feature_key,1 FROM csm_plan_feature_matrix WHERE tier_code=? AND included=1",id,pcode),
+   audit(db,crypto.randomUUID(),null,a,"plan.version.create",{id,plan_code:pcode,employee_limit:employees,storage_bytes:storage,price_minor:price,billing_months:months,pricing_mode:mode})]);
   return {id,plan_code:pcode};
  },
+ async listCatalogue(actor){actorId(actor);return (await db.prepare("SELECT * FROM csm_plan_feature_matrix ORDER BY tier_rank,feature_group,label").all()).results??[]},
+ async listPlans(actor){actorId(actor);return (await db.prepare("SELECT p.*,t.price_minor,t.currency,t.billing_months,t.pricing_mode FROM csm_plan_versions p JOIN csm_plan_version_terms t ON t.plan_version_id=p.id ORDER BY p.plan_code,p.version DESC").all()).results??[]},
+ async setTenantFeature(actor,company,expectedRevision,key,enabled){
+  const a=actorId(actor),id=clean(company,128),rev=integer(expectedRevision,1),feature=clean(key,64),event=crypto.randomUUID();
+  if(!/^[a-z0-9_]+$/.test(feature)||typeof enabled!=="boolean")fail("CSM_INVALID_FEATURE");
+  const exists="EXISTS(SELECT 1 FROM csm_audit WHERE id=? AND company_id=?)";
+  const results=await db.batch([
+   stmt(db,"INSERT INTO csm_audit(id,company_id,actor_id,action,details_json) SELECT ?,company_id,?,'company.feature.update',? FROM csm_tenant_settings WHERE company_id=? AND revision=?",event,a,JSON.stringify({feature,enabled}),id,rev),
+   stmt(db,"INSERT INTO csm_tenant_feature_switches(company_id,feature_key,enabled) SELECT ?,?,? WHERE "+exists+" ON CONFLICT(company_id,feature_key) DO UPDATE SET enabled=excluded.enabled",id,feature,enabled?1:0,event,id),
+   stmt(db,"UPDATE csm_tenant_settings SET revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE company_id=? AND revision=? AND "+exists,id,rev,event,id)
+  ]);
+  if(changes(results[0])!==1)fail("CSM_REVISION_CONFLICT");
+  return {company_id:id,feature_key:feature,enabled,revision:rev+1};
+ },
+ async featureStatus(actor,company){actorId(actor);return (await stmt(db,"SELECT f.feature_key,f.label,f.feature_group,f.implementation_state,COALESCE(e.allowed,0) AS allowed FROM csm_feature_catalogue f LEFT JOIN csm_effective_features e ON e.feature_key=f.feature_key AND e.company_id=? ORDER BY f.feature_group,f.label",clean(company,128)).all()).results??[]},
  async provisionDraft(actor,input){
   const a=actorId(actor),id=crypto.randomUUID(),companyCode=code(input.company_code),name=clean(input.name,200),plan=clean(input.plan_version_id,128),expiry=iso(input.expires_at),modules=flags(input.modules);
   const batch=[
-   stmt(db,"INSERT INTO hr_client_companies(id,company_code,name,subscription_state,licensed_users,expires_at) SELECT ?,?,?,'suspended',employee_limit,? FROM csm_plan_versions WHERE id=? AND active=1",id,companyCode,name,expiry,plan),
+   stmt(db,"INSERT INTO hr_client_companies(id,company_code,name,subscription_state,licensed_users,expires_at) SELECT ?,?,?,'suspended',employee_limit,? FROM csm_plan_versions WHERE id=? AND active=1 AND EXISTS(SELECT 1 FROM csm_plan_version_terms WHERE plan_version_id=csm_plan_versions.id)",id,companyCode,name,expiry,plan),
    stmt(db,"INSERT INTO csm_tenant_settings(company_id,plan_version_id,lifecycle,storage_quota_bytes) SELECT ?,id,'pending_invite',storage_bytes FROM csm_plan_versions WHERE id=? AND active=1",id,plan),
    ...modules.map(([m,on])=>stmt(db,"INSERT INTO csm_tenant_modules(company_id,module,enabled) VALUES(?,?,?)",id,m,on)),
    audit(db,crypto.randomUUID(),id,a,"company.provision.draft",{plan_version_id:plan,company_code:companyCode})
