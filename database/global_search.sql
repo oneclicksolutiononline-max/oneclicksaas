@@ -1,0 +1,13 @@
+create function public.saas_search(p_query text) returns table(module text,record_id uuid,title text,detail text) language sql stable security invoker set search_path='' as $$
+with q as (select lower(left(trim(coalesce(p_query,'')),120)) as term)
+select * from (
+(select 'companies'::text,c.id,c.name,concat_ws(' · ',c.code,c.contact_person,c.company_email) from public.saas_companies c,q where q.term<>'' and strpos(lower(concat_ws(' ',c.name,c.code,c.legal_name,c.contact_person,c.company_email,c.contact_email,c.phone,c.whatsapp_number,c.tax_id)),q.term)>0 order by c.name limit 20)
+union all (select 'products',p.id,p.name,p.code from public.saas_products p,q where q.term<>'' and strpos(lower(concat_ws(' ',p.name,p.code)),q.term)>0 order by p.name limit 15)
+union all (select 'plans',p.id,p.name,p.billing_cycle from public.saas_plans p,q where q.term<>'' and strpos(lower(concat_ws(' ',p.name,p.billing_cycle,p.pricing_mode)),q.term)>0 order by p.name limit 15)
+union all (select 'subscriptions',s.id,coalesce(c.name,'Subscription'),concat_ws(' · ',p.name,s.state,s.ends_at::date::text) from public.saas_subscriptions s left join public.saas_companies c on c.id=s.company_id left join public.saas_plans p on p.id=s.plan_id cross join q where q.term<>'' and strpos(lower(concat_ws(' ',c.name,c.code,p.name,s.state,s.id::text)),q.term)>0 order by s.created_at desc limit 15)
+union all (select 'invoices',i.id,i.invoice_no,i.status from public.saas_invoices i,q where q.term<>'' and strpos(lower(concat_ws(' ',i.invoice_no,i.status)),q.term)>0 order by i.created_at desc limit 15)
+union all (select 'payments',p.id,p.reference,p.method from public.saas_payments p,q where q.term<>'' and strpos(lower(concat_ws(' ',p.reference,p.method)),q.term)>0 order by p.created_at desc limit 15)
+union all (select 'tickets',t.id,t.subject,t.status from public.saas_tickets t,q where q.term<>'' and strpos(lower(concat_ws(' ',t.subject,t.status,t.priority)),q.term)>0 order by t.created_at desc limit 15)
+union all (select 'billing_drafts',b.id,coalesce(b.recipient->>'name','Billing draft'),b.kind from public.saas_billing_drafts b,q where q.term<>'' and strpos(lower(concat_ws(' ',b.recipient->>'name',b.recipient->>'code',b.kind,b.description)),q.term)>0 order by b.created_at desc limit 15)
+) results(module,record_id,title,detail) $$;
+revoke all on function public.saas_search(text) from public,anon,authenticated;grant execute on function public.saas_search(text) to authenticated;
