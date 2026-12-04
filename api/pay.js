@@ -1,0 +1,15 @@
+const BASE="https://yfcrmmjlvzwamzfbmvgc.supabase.co",KEY="sb_publishable_vPNMh3IscOcba9vTuJM2fg_KKSI06z8";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const page=(heading,body)=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ONE CLICK | Payment request</title><link rel="stylesheet" href="/payment.css"></head><body><main><img src="/branding/one-click-wordmark-hd.svg" alt="ONE CLICK SOLUTION"><h1>'+esc(heading)+'</h1>'+body+'<footer>ONE CLICK SOLUTION · Payment request only · No SaaS access</footer></main></body></html>';
+module.exports=async(req,res)=>{
+res.setHeader("Cache-Control","private, no-store, max-age=0");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Robots-Tag","noindex, nofollow");res.setHeader("Content-Type","text/html; charset=utf-8");
+if(req.method!=="GET"&&req.method!=="HEAD")return res.status(405).send(page("Unavailable","<p>Request not allowed.</p>"));
+const token=req.query?.token;if(typeof token!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token))return res.status(404).send(page("Link unavailable","<p>Contact billing for a valid payment request.</p>"));
+try{const r=await fetch(BASE+"/rest/v1/rpc/saas_payment_link_lookup",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({p_token:token}),cache:"no-store",signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("Unavailable");const d=await r.json();if(d.status==="received")return res.status(200).send(page("Payment already received","<p>"+esc(d.document_no)+"</p><p>This payment link is closed. Do not pay again.</p>"));if(d.status!=="pending")return res.status(404).send(page("Link unavailable","<p>This link is invalid or closed. Contact billing.</p>"));
+const amount=Number(d.amount_minor);if(!Number.isSafeInteger(amount)||amount<=0||d.currency!=="INR")throw Error("Invalid amount");
+const formatted=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(amount/100);
+let body="<p>Proforma "+esc(d.document_no)+"</p><p class='amount'>"+esc(formatted)+"</p><p>Payment pending manual confirmation.</p>";
+if(d.upi_id&&d.payee){body+="<div class='details'><p>Current payee: "+esc(d.payee)+"</p><p>UPI ID: "+esc(d.upi_id)+"</p><p>Pay only the exact amount shown. Confirm the recipient with billing before transferring. This is a manual payment request, not a gateway-locked checkout.</p></div>"}else body+="<p>Payment details are not configured. Contact billing.</p>";
+body+="<p>After payment, wait for confirmation by billing. Do not send a second payment.</p>";
+return res.status(200).send(page("Payment request",body))}catch{return res.status(503).send(page("Temporarily unavailable","<p>Do not make a payment until the request can be verified.</p>"))}
+};

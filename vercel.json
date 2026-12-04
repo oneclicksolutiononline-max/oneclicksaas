@@ -25,5 +25,11 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "installCommand": "npm install --no-audit --no-fund"
+  "installCommand": "npm install --no-audit --no-fund",
+  "rewrites": [
+    {
+      "source": "/p/:token",
+      "destination": "/api/pay?token=:token"
+    }
+  ]
 }
