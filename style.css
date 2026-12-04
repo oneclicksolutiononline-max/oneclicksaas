@@ -281,3 +281,6 @@ body.oc-workspace-active .oc-workspace-page[hidden],.oc-workspace-page[hidden]{d
 #billPrintDialog.oc-workspace-page .oc-page-content{max-width:1100px}
 @media(max-width:600px){.oc-page-header{gap:10px;min-height:62px;padding:10px 14px}.oc-page-brand{font-size:13px}.oc-page-brand img{width:26px;height:26px}.oc-page-module{display:none}.oc-page-back{padding:8px 12px}.oc-page-content{padding:22px 16px 36px}.oc-page-content .profile-grid{grid-template-columns:1fr;gap:14px}.oc-page-content .actions button:not([hidden]),.oc-page-content .dialog-actions button:not([hidden]){flex:1}}
 @media print{body.oc-workspace-active{overflow:visible}#billPrintDialog.oc-workspace-page[open]:not([hidden]){position:static!important;height:auto!important;min-height:0!important;overflow:visible!important;padding:0!important}#billPrintDialog.oc-workspace-page .oc-page-content{padding:0!important;max-width:none!important;margin:0!important}#billPrintDialog .oc-page-header,#billPrintDialog .actions,#billPrintDialog .dialog-actions{display:none!important}}
+
+/* Public company branding preview */
+.company-logo-panel{grid-column:1/-1;display:grid;gap:10px}.company-logo-panel img{object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px}.company-logo-panel img[hidden],.company-logo-panel label[hidden]{display:none!important}
