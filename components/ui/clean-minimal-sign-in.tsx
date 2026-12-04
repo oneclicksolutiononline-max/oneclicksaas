@@ -66,7 +66,7 @@ export function SignIn2() {
       <div className="oc-field"><input id="signinEmail" name="email" type="email" placeholder="Enter your email" autoComplete="username" required /></div>
       <label className="oc-label" htmlFor="passwordField"><Lock size={19} aria-hidden="true"/> Password</label>
       <div className="oc-field oc-password"><input id="passwordField" type="password" name="password" placeholder="Enter your password" autoComplete="current-password" required/><button id="passwordToggle" type="button" aria-label="Show password" aria-pressed="false">Show</button></div>
-      <label className="remember"><input id="rememberMe" type="checkbox" name="remember"/><span>Remember me for 24 hours<small>Only on a trusted personal device.</small></span></label>
+      <label className="remember"><input id="rememberMe" type="checkbox" name="remember"/><span>Remember me<small>Only on a trusted personal device.</small></span></label>
       <button id="signinSubmit" className="oc-submit" type="submit" disabled><LogIn size={23} aria-hidden="true"/> Sign In</button>
       <div className="oc-auth-links"><button id="emailOtpButton" type="button">Sign in with email OTP</button><button id="forgotButton" type="button">Forgot password?</button></div><div className="oc-divider"><span>or continue with</span></div>
       <button id="googleSignin" className="oc-google" type="button" disabled><GoogleMark/><span>Continue with Google</span></button>
