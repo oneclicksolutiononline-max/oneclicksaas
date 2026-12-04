@@ -1,0 +1,2 @@
+# HR client admin provisioning
+An enabled SaaS Super Admin with recent TOTP MFA can use the company row action. The HR backend verifies the SaaS identity independently and reads the authorized HR email and live entitlement. Only company ID is supplied by the browser. No service secret crosses projects. No invitation is sent during provisioning. HR Auth OTP/SMTP setup and tenant-safe legacy module migration are required before full client use. Reprovisioning syncs the entitlement snapshot; email reassignment requires a reviewed transfer.
