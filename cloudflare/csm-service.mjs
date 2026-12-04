@@ -8,7 +8,7 @@ function clean(s,max){if(typeof s!=="string"||!s.trim()||s.trim().length>max)fai
 function integer(n,min=0,max=MAX){if(!Number.isSafeInteger(n)||n<min||n>max)fail("CSM_INVALID_INTEGER");return n}
 function code(s){s=clean(s,32).toUpperCase();if(!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(s))fail("CSM_INVALID_CODE");return s}
 function iso(s){const date=new Date(s);if(!Number.isFinite(date.valueOf())||date.valueOf()<=Date.now())fail("CSM_INVALID_EXPIRY");return date.toISOString()}
-function flags(input){if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!MODULES.includes(k)||typeof input[k]!=="boolean"))fail("CSM_INVALID_MODULES");return MODULES.map(m=>[m,input[m]===true?1:0])}
+function flags(input,full=true){if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!MODULES.includes(k)||typeof input[k]!=="boolean"))fail("CSM_INVALID_MODULES");return MODULES.filter(m=>full||Object.hasOwn(input,m)).map(m=>[m,input[m]===true?1:0])}
 const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 const audit=(db,id,company,actor,action,details)=>stmt(db,"INSERT INTO csm_audit(id,company_id,actor_id,action,details_json) VALUES(?,?,?,?,?)",id,company,actor,action,JSON.stringify(details));
 function changes(result){return result?.meta?.changes??0}
@@ -40,7 +40,7 @@ export function createCsmService(db){
   if("suspend" in input&&input.suspend!==true)fail("CSM_USE_VERIFIED_ACTIVATION");
   const quota="storage_quota_bytes" in input?integer(input.storage_quota_bytes):null;
   const newCode="company_code" in input?code(input.company_code):null;
-  const mods="modules" in input?flags(input.modules):null;
+  const mods="modules" in input?flags(input.modules,false):null;
   const details={expected_revision:rev,storage_quota_bytes:quota,company_code:newCode,modules:mods,suspend:input.suspend===true};
   const exists="EXISTS(SELECT 1 FROM csm_audit WHERE id=? AND company_id=?)";
   const batch=[stmt(db,"INSERT INTO csm_audit(id,company_id,actor_id,action,details_json) SELECT ?,company_id,?,'company.policy.update',? FROM csm_tenant_settings WHERE company_id=? AND revision=?",event,a,JSON.stringify(details),id,rev)];
