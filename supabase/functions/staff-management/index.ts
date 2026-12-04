@@ -26,7 +26,7 @@ if(body.action==="self_password"){
 if(profile.kind==="staff"&&profile.session_valid!==true)return reply({error:"Sign in again with the registered email"},403);
 const fresh=Math.max(0,...(Array.isArray(c.amr)?c.amr:[]).filter(x=>x.method==="totp"&&Number.isFinite(x.timestamp)).map(x=>x.timestamp));
 if(!fresh||Date.now()/1000-fresh>600||fresh>Date.now()/1000+60)return reply({error:"Fresh MFA required"},403);
-if(typeof body.password!=="string"||body.password.length<12||body.password.length>128)return reply({error:"Use a password of 12–128 characters."},400);
+if(typeof body.password!=="string"||body.password.length<6||body.password.length>128)return reply({error:"Use a password of 6–128 characters. A longer unique password is recommended."},400);
 let staff=null;if(profile.kind==="staff"){const rows=await json(await call("/rest/v1/saas_staff?user_id=eq."+user.id+"&select=enabled,updated_at,access_after"));staff=rows[0];if(!staff?.enabled)return reply({error:"Access denied"},403)}
 const changed=await call("/auth/v1/user","PUT",{password:body.password},token,PUBLIC);if(!changed.ok)return reply({error:"Password rejected by Auth. Check password policy or fresh reauthentication."},400);
 if(staff){const now=new Date().toISOString();const updated=await json(await call("/rest/v1/saas_staff?user_id=eq."+user.id+"&enabled=eq.true&updated_at=eq."+encodeURIComponent(staff.updated_at),"PATCH",{must_change_password:false,access_after:now,updated_at:now,updated_by:user.id}));if(updated.length!==1)return reply({error:"Account settings changed. Contact your administrator."},409)}
