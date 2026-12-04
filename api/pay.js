@@ -9,7 +9,7 @@ try{const r=await fetch(BASE+"/rest/v1/rpc/saas_payment_link_lookup",{method:"PO
 const amount=Number(d.amount_minor);if(!Number.isSafeInteger(amount)||amount<=0||d.currency!=="INR")throw Error("Invalid amount");
 const formatted=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(amount/100);
 let body="<p>Proforma "+esc(d.document_no)+"</p><p class='amount'>"+esc(formatted)+"</p><p>Payment pending manual confirmation.</p>";
-if(d.upi_id&&d.payee){body+="<div class='details'><p>Current payee: "+esc(d.payee)+"</p><p>UPI ID: "+esc(d.upi_id)+"</p><p>Pay only the exact amount shown. Confirm the recipient with billing before transferring. This is a manual payment request, not a gateway-locked checkout.</p></div>"}else body+="<p>Payment details are not configured. Contact billing.</p>";
+if(d.upi_id&&d.payee){const upi="upi://pay?"+new URLSearchParams({pa:d.upi_id,pn:d.payee,am:(amount/100).toFixed(2),cu:"INR",tn:d.document_no}).toString();body+="<div class='details'><p>Current payee: "+esc(d.payee)+"</p><p>UPI ID: "+esc(d.upi_id)+"</p><p>Pay only the exact amount shown. Confirm the recipient with billing before transferring. This is a manual payment request, not a gateway-locked checkout.</p></div><a class='pay-button' href='"+esc(upi)+"'>Open UPI app</a>"}else body+="<p>Payment details are not configured. Contact billing.</p>";
 body+="<p>After payment, wait for confirmation by billing. Do not send a second payment.</p>";
 return res.status(200).send(page("Payment request",body))}catch{return res.status(503).send(page("Temporarily unavailable","<p>Do not make a payment until the request can be verified.</p>"))}
 };

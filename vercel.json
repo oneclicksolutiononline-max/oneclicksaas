@@ -28,6 +28,26 @@
   "installCommand": "npm install --no-audit --no-fund",
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "pay.oneclicksolution.online"
+        }
+      ],
+      "destination": "/api/pay"
+    },
+    {
+      "source": "/index.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "pay.oneclicksolution.online"
+        }
+      ],
+      "destination": "/api/pay"
+    },
+    {
       "source": "/p/:token",
       "destination": "/api/pay?token=:token"
     }
