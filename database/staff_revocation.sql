@@ -1,0 +1,2 @@
+alter table public.saas_staff add column access_after timestamptz not null default now();
+create or replace function saas_private.live_staff_session() returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from auth.sessions s join public.saas_staff m on m.user_id=s.user_id where s.id::text=auth.jwt()->>'session_id' and s.user_id=(select auth.uid()) and s.aal='aal2' and s.created_at>=m.access_after and (s.not_after is null or s.not_after>now())) $$;
