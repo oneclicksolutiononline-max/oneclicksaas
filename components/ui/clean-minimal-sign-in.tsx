@@ -1,5 +1,6 @@
 "use client"
 
+import { useLayoutEffect } from "react"
 import { LogIn, Lock, Mail, ShieldCheck } from "lucide-react"
 
 // The legacy auth controller owns this form's uncontrolled values and events.
@@ -53,10 +54,58 @@ function Skyline() {
     <g stroke="#c7a04f" strokeWidth="2" fill="none"><path d="M565 130V18M561 130V18M514 25H673M514 25L565 5 673 25M565 5V18M565 18L552 25M565 18L578 25M649 25V57M646 57H652"/><path d="M561 36L565 46 561 56 565 66 561 76 565 86 561 96 565 106 561 116 565 126"/></g></svg>
 }
 
+function useLoginViewport() {
+  useLayoutEffect(() => {
+    const root = document.getElementById("login")
+    if (!root) return
+    const vv = window.visualViewport
+    let frame = 0, baseline = 0, width = 0
+    const update = () => {
+      if (root.hidden) return
+      if (vv && Math.abs(vv.scale - 1) > .025) return
+      const h = Math.floor(vv?.height ?? window.innerHeight)
+      const w = Math.floor(vv?.width ?? window.innerWidth)
+      const active = document.activeElement
+      const typing = active instanceof HTMLInputElement && root.contains(active) && !["checkbox","radio","button","submit"].includes(active.type)
+      if (Math.abs(w-width)>60) { width=w; baseline=h }
+      if (!typing) baseline=h
+      else baseline=Math.max(baseline,h)
+      const keyboard = typing && baseline-h>100
+      root.style.setProperty("--oc-visible-height",h+"px")
+      root.style.setProperty("--oc-visible-top",keyboard?Math.max(0,vv?.offsetTop??0)+"px":"0px")
+      root.classList.toggle("oc-compact",h<800)
+      root.classList.toggle("oc-tight",h<590)
+      root.classList.toggle("oc-tiny",h<440)
+      root.classList.toggle("oc-keyboard-open",keyboard)
+      // Keep the document stationary; only reveal a focused field inside the card
+      // if a very short viewport cannot fit the entire form.
+      if (typing) {
+        const card = root.querySelector<HTMLElement>(".oc-login-card")
+        if (card) {
+          const rect=active.getBoundingClientRect(), bounds=card.getBoundingClientRect()
+          if(rect.bottom>bounds.bottom-8)card.scrollTop+=rect.bottom-bounds.bottom+12
+          else if(rect.top<bounds.top+8)card.scrollTop-=bounds.top-rect.top+12
+        }
+      }
+    }
+    const queue=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(update)}
+    const observer=new MutationObserver(queue)
+    observer.observe(root,{attributes:true,attributeFilter:["hidden"]})
+    window.addEventListener("resize",queue)
+    vv?.addEventListener("resize",queue)
+    vv?.addEventListener("scroll",queue)
+    root.addEventListener("focusin",queue)
+    root.addEventListener("focusout",queue)
+    update()
+    return ()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener("resize",queue);vv?.removeEventListener("resize",queue);vv?.removeEventListener("scroll",queue);root.removeEventListener("focusin",queue);root.removeEventListener("focusout",queue)}
+  }, [])
+}
+
 export function SignIn2() {
+  useLoginViewport()
   return <section id="login" className="login oc-signin relative w-full">
     <div className="oc-corner oc-corner-top" aria-hidden="true"/><div className="oc-corner oc-corner-bottom" aria-hidden="true"/><Skyline/>
-    <div className="oc-hero"><div className="oc-brandline"><span className="brand-mark">OC</span><span className="oc-brandword">ONE CLICK <strong>SaaS</strong></span></div>
+    <div className="oc-hero"><div className="oc-brandline"><img className="oc-company-logo" src="/branding/one-click-wordmark.webp" width={340} height={73} alt="ONE CLICK SOLUTION" /></div>
     <h1>Sign in to your <span className="oc-accent">Workspace</span></h1>
     <p className="oc-description">Secure access to your SaaS control center.</p><span className="oc-hero-rule" aria-hidden="true"/><WorkspaceArt/></div>
     <div className="oc-login-card">

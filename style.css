@@ -57,3 +57,97 @@
 @media(min-width:700px) and (max-width:1023px){#login.oc-signin{padding:55px 4.5vw;gap:4vw;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#login.oc-signin h1{font-size:clamp(35px,5.4vw,57px)}#login .oc-login-card{padding:23px}#login .oc-brandline{font-size:clamp(17px,2.7vw,28px);gap:10px}#login .oc-brandword{padding-left:10px}}
 @media(max-width:699px){#login.oc-signin{grid-template-columns:minmax(0,1fr);gap:20px;align-content:center;justify-items:center;min-height:100dvh;padding:26px 20px 44px}#login .oc-hero{width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;text-align:center}#login .oc-brandline{order:0;font-size:23px;gap:10px;margin-bottom:8px}#login .oc-brandword{padding-left:10px}#login .oc-workspace-art{order:1;width:min(50%,210px);margin:2px auto 8px}#login.oc-signin h1{order:2;font-size:clamp(30px,7.8vw,44px);text-align:center;margin-bottom:5px;line-height:1.05}#login h1 .oc-accent{margin:auto}#login h1 .oc-accent::after{height:5px;border-top-width:2px;bottom:-4px}#login.oc-signin .oc-description{order:3;font-size:13px;text-align:center;margin:12px 0 9px;max-width:270px}#login .oc-hero-rule{order:4;width:43px;height:2px;margin:0}#login .oc-login-card{width:100%;max-width:440px;padding:20px;border-radius:17px;box-shadow:0 8px 25px #25344a09}#login.oc-signin label:not(.remember){font-size:12px;margin-bottom:6px}#login .oc-field{margin-bottom:14px;min-height:43px}#login .oc-field input{font-size:16px;min-height:43px}#login .remember{font-size:12px;margin-bottom:16px!important}#login .remember small{font-size:11px}#login .oc-submit{font-size:20px;min-height:46px}#login .oc-google{font-size:13px;min-height:44px}#login .oc-divider{margin:15px 0 10px;font-size:11px}#login .oc-secure{margin-top:14px;font-size:10px}#login .oc-corner-top{width:120px;height:42px;opacity:.65}#login .oc-corner-bottom{width:132px;height:44px;opacity:.65}#login .oc-skyline{display:none}}
 @media(max-width:360px){#login.oc-signin{padding:20px 12px 32px;gap:14px}#login .oc-login-card{padding:16px}#login .oc-brandline{font-size:20px}#login .oc-brandline .brand-mark{width:39px;height:39px}#login .oc-workspace-art{width:135px}}
+
+/* Approved ONE CLICK branding; login is bounded by the visible viewport. */
+html:has(#login:not([hidden])),body:has(#login:not([hidden])){height:100%;overflow:hidden;overscroll-behavior:none}
+#login.oc-signin{position:fixed;inset:var(--oc-visible-top,0px) 0 auto;min-height:0;height:100svh;height:var(--oc-visible-height,100svh);max-height:none;overflow:hidden;overscroll-behavior:none;padding:clamp(18px,4.8vw,72px) max(5vw,calc((100vw - 1240px)/2));gap:clamp(20px,5vw,88px);grid-template-rows:minmax(0,1fr)}
+#login .oc-hero{min-height:0;max-height:100%;display:flex;flex-direction:column;justify-content:center}
+#login .oc-brandline{display:flex;justify-content:flex-start;margin:0 0 clamp(18px,3vh,34px)}
+#login .oc-company-logo{display:block;width:clamp(230px,31vw,370px);max-width:100%;height:auto;object-fit:contain;mix-blend-mode:multiply}
+#login .oc-workspace-art{flex-shrink:1;min-height:0;max-height:clamp(125px,30vh,278px);width:100%;object-fit:contain;object-position:left center}
+#login .oc-login-card{min-height:0;max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#login .oc-login-card:focus-within{scroll-padding:12px}
+#login .oc-corner-top,#login .oc-corner-bottom{max-height:13%}
+#login.oc-compact{padding-block:22px}
+#login.oc-compact h1{font-size:clamp(32px,4.7vw,59px);margin-bottom:10px}
+#login.oc-compact .oc-description{font-size:clamp(13px,1.65vw,18px);margin:14px 0 11px}
+#login.oc-compact .oc-brandline{margin-bottom:17px}
+#login.oc-compact .oc-workspace-art{max-height:clamp(100px,28vh,210px)}
+#login.oc-compact .oc-login-card{padding:22px}
+#login.oc-compact .oc-field{margin-bottom:13px;min-height:43px}
+#login.oc-compact .oc-field input{min-height:43px}
+#login.oc-compact .remember{margin-bottom:15px!important}
+#login.oc-compact .oc-submit{min-height:46px;font-size:21px}
+#login.oc-compact .oc-google{min-height:43px}
+#login.oc-compact .oc-divider{margin:15px 0 10px}
+#login.oc-compact .oc-secure{margin-top:13px}
+#login.oc-tight{padding-block:12px;gap:20px}
+#login.oc-tight .oc-brandline{margin-bottom:12px}
+#login.oc-tight .oc-company-logo{width:clamp(180px,27vw,300px)}
+#login.oc-tight h1{font-size:clamp(28px,4vw,48px);margin-bottom:4px}
+#login.oc-tight .oc-description{font-size:13px;margin:9px 0}
+#login.oc-tight .oc-workspace-art{max-height:125px}
+#login.oc-tight .oc-login-card{padding:15px 19px}
+#login.oc-tight label:not(.remember){font-size:12px;margin-bottom:4px}
+#login.oc-tight .oc-field{margin-bottom:9px;min-height:40px}
+#login.oc-tight .oc-field input{min-height:40px;padding-block:6px}
+#login.oc-tight .remember{margin-bottom:10px!important;gap:8px!important;font-size:12px}
+#login.oc-tight .remember small{margin-top:2px;font-size:10px}
+#login.oc-tight .oc-submit{min-height:42px;font-size:19px}
+#login.oc-tight .oc-google{min-height:40px;font-size:13px}
+#login.oc-tight .oc-divider{margin:9px 0 7px;font-size:11px}
+#login.oc-tight .oc-provider-status{margin-top:5px;font-size:10px}
+#login.oc-tight .oc-secure{margin-top:8px;font-size:10px}
+#login.oc-tight .oc-auth-links{margin-top:4px}
+#login.oc-tight .oc-auth-links button{min-height:28px!important}
+#login.oc-tiny .oc-hero-rule,#login.oc-tiny .oc-workspace-art{display:none}
+#login.oc-tiny .oc-skyline{display:none}
+#login.oc-tiny .oc-login-card{padding:11px 15px}
+#login.oc-tiny .oc-field{margin-bottom:6px}
+#login.oc-tiny .remember small{display:none}
+#login.oc-tiny .oc-secure svg{width:16px;height:16px}
+#login.oc-tiny .oc-label svg{width:15px;height:15px}
+#login.oc-tiny .oc-field input{min-height:36px}
+#login.oc-tiny .oc-field{min-height:36px}
+#login.oc-tiny .oc-submit,#login.oc-tiny .oc-google{min-height:37px}
+#login.oc-tiny .oc-divider{margin:6px 0}
+#login.oc-tiny .oc-auth-links button{min-height:25px!important}
+#login.oc-keyboard-open{padding-block:8px}
+#login.oc-keyboard-open .oc-hero-rule,#login.oc-keyboard-open .oc-workspace-art,#login.oc-keyboard-open .oc-skyline{display:none}
+#login.oc-keyboard-open .oc-login-card{scrollbar-width:thin}
+.header-brand .oc-header-logo{display:block;width:44px;height:44px;object-fit:contain;border:1px solid #e9e1d2;border-radius:10px;flex:none;background:white}
+.account .oc-account-logo{display:block;width:34px;height:34px;object-fit:contain;border:1px solid #e9e1d2;border-radius:50%;flex:none;background:white}
+.oc-invoice-logo{display:block;width:240px;max-width:100%;height:auto;margin-bottom:16px}
+@media(max-width:699px){
+ #login.oc-signin{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,auto);align-content:center;justify-items:center;gap:12px;padding:14px 16px 20px}
+ #login .oc-hero{max-width:440px;width:100%;align-items:center;justify-content:flex-start}
+ #login .oc-brandline{margin:0 0 5px;justify-content:center}
+ #login .oc-company-logo{width:clamp(210px,67vw,295px)}
+ #login .oc-workspace-art{width:min(42vw,155px);max-height:85px;margin:0 auto 3px;object-position:center}
+ #login.oc-signin h1{font-size:clamp(29px,7vw,39px);margin:0 0 4px}
+ #login.oc-signin .oc-description{font-size:12px;margin:9px 0 6px;max-width:270px;line-height:1.3}
+ #login .oc-hero-rule{width:36px;margin:0}
+ #login .oc-login-card{padding:17px 20px;max-width:440px}
+ #login .oc-field input,#login input:not([type=checkbox]){font-size:16px}
+ #login.oc-compact{gap:10px;padding:12px 16px 16px}
+ #login.oc-compact .oc-brandline{margin:0 0 4px}
+ #login.oc-compact .oc-workspace-art{width:min(37vw,135px);max-height:66px;margin:0 auto}
+ #login.oc-compact h1{font-size:clamp(27px,6.6vw,35px)}
+ #login.oc-compact .oc-description{margin:8px 0 5px;font-size:12px}
+ #login.oc-compact .oc-login-card{padding:15px 18px}
+ #login.oc-tight{gap:8px;padding:8px 12px 12px}
+ #login.oc-tight .oc-company-logo{width:clamp(175px,58vw,245px)}
+ #login.oc-tight .oc-workspace-art{width:95px;max-height:50px}
+ #login.oc-tight h1{font-size:clamp(25px,6vw,31px)}
+ #login.oc-tight .oc-description{margin:6px 0 3px;font-size:11px}
+ #login.oc-tight .oc-login-card{padding:12px 16px}
+ #login.oc-tiny .oc-hero h1,#login.oc-tiny .oc-description,#login.oc-keyboard-open .oc-hero h1,#login.oc-keyboard-open .oc-description{display:none}
+ #login.oc-tiny .oc-hero-rule{display:none}
+ #login.oc-keyboard-open{align-content:start;gap:5px;padding:5px 10px 8px}
+ #login.oc-keyboard-open .oc-brandline{margin:0}
+ #login.oc-keyboard-open .oc-company-logo{width:160px;max-height:35px}
+ #login.oc-keyboard-open .oc-login-card{padding:9px 14px}
+}
+@media(max-width:560px){.header-brand .oc-header-logo{width:32px;height:32px}.account .oc-account-logo{width:28px;height:28px}.header-brand{font-size:15px;gap:5px}}
+@media(max-width:360px){.header-brand .oc-header-logo{width:28px;height:28px}.header-brand{font-size:13px}.account .oc-account-logo{display:none}}
+@media print{.oc-invoice-logo{width:220px}}
