@@ -1,0 +1,38 @@
+create table public.saas_admins(user_id uuid primary key references auth.users(id) on delete cascade, enabled boolean not null default true);
+create table public.saas_companies(id uuid primary key default gen_random_uuid(), code text not null unique check(code ~ '^[A-Z0-9][A-Z0-9_-]{2,31}$'), name text not null check(length(trim(name)) between 1 and 160), contact_email text, status text not null default 'active' check(status in ('active','suspended','archived')), created_at timestamptz not null default now());
+create table public.saas_products(id uuid primary key default gen_random_uuid(), code text not null unique check(code ~ '^[A-Z0-9][A-Z0-9_-]{1,31}$'), name text not null check(length(trim(name)) between 1 and 100), active boolean not null default true, created_at timestamptz not null default now());
+create table public.saas_plans(id uuid primary key default gen_random_uuid(), product_id uuid not null references public.saas_products(id), name text not null check(length(trim(name)) between 1 and 100), price_minor bigint not null default 0 check(price_minor between 0 and 100000000000), currency text not null default 'INR' check(currency ~ '^[A-Z]{3}$'), billing_cycle text not null check(billing_cycle in ('monthly','yearly')), employee_limit integer not null check(employee_limit between 1 and 1000000), trial_days integer not null default 0 check(trial_days between 0 and 365), features jsonb not null default '{}' check(jsonb_typeof(features)='object'), active boolean not null default true, created_at timestamptz not null default now(), unique(product_id,name),unique(id,product_id));
+create table public.saas_subscriptions(id uuid primary key default gen_random_uuid(), company_id uuid not null references public.saas_companies(id), product_id uuid not null references public.saas_products(id), plan_id uuid not null, state text not null default 'trial' check(state in ('trial','active','suspended','cancelled')), starts_at timestamptz not null default now(), ends_at timestamptz not null, created_at timestamptz not null default now(), foreign key(plan_id,product_id) references public.saas_plans(id,product_id), unique(company_id,product_id), check(ends_at>starts_at));
+create table public.saas_invoices(id uuid primary key default gen_random_uuid(), subscription_id uuid not null references public.saas_subscriptions(id), invoice_no text not null unique, amount_minor bigint not null check(amount_minor between 0 and 100000000000), currency text not null default 'INR' check(currency ~ '^[A-Z]{3}$'), status text not null default 'draft' check(status in ('draft','issued','paid','void')), due_on date, created_at timestamptz not null default now());
+create table public.saas_tickets(id uuid primary key default gen_random_uuid(), company_id uuid not null references public.saas_companies(id), subject text not null check(length(trim(subject)) between 1 and 200), details text not null default '', priority text not null default 'normal' check(priority in ('low','normal','high','urgent')), status text not null default 'open' check(status in ('open','in_progress','resolved','closed')), created_at timestamptz not null default now());
+create table public.saas_usage(id uuid primary key default gen_random_uuid(), subscription_id uuid not null references public.saas_subscriptions(id), recorded_on date not null default current_date, employees integer not null default 0 check(employees>=0), storage_bytes bigint not null default 0 check(storage_bytes>=0), api_requests bigint not null default 0 check(api_requests>=0), created_at timestamptz not null default now(), unique(subscription_id,recorded_on));
+create table public.saas_audit(id bigint generated always as identity primary key, actor uuid, entity text not null, entity_id uuid not null, action text not null check(action in ('INSERT','UPDATE','DELETE')), created_at timestamptz not null default now());
+create schema saas_private;
+revoke all on schema saas_private from public,anon,authenticated;
+create function saas_private.audit_change() returns trigger language plpgsql security definer set search_path='' as $$ begin if TG_OP='DELETE' then insert into public.saas_audit(actor,entity,entity_id,action) values(auth.uid(),TG_TABLE_NAME,old.id,TG_OP); return old; end if; insert into public.saas_audit(actor,entity,entity_id,action) values(auth.uid(),TG_TABLE_NAME,new.id,TG_OP); return new; end $$;
+revoke all on function saas_private.audit_change() from public,anon,authenticated;
+alter table public.saas_admins enable row level security;
+revoke all on public.saas_admins from public,anon,authenticated;
+grant select on public.saas_admins to authenticated;
+create policy self_admin on public.saas_admins for select to authenticated using(user_id=(select auth.uid()) and enabled);
+do $$ declare t text; predicate text := 'exists (select 1 from public.saas_admins a where a.user_id=(select auth.uid()) and a.enabled)'; begin foreach t in array array['saas_companies','saas_products','saas_plans','saas_subscriptions','saas_invoices','saas_tickets','saas_usage','saas_audit'] loop
+execute format('alter table public.%I enable row level security',t);
+execute format('revoke all on public.%I from public,anon,authenticated',t);
+execute format('grant select on public.%I to authenticated',t);
+execute format('create policy admin_read on public.%I for select to authenticated using (%s)',t,predicate);
+if t <> 'saas_audit' then
+execute format('grant insert,update on public.%I to authenticated',t);
+execute format('create policy admin_create on public.%I for insert to authenticated with check (%s)',t,predicate);
+execute format('create policy admin_edit on public.%I for update to authenticated using (%s) with check (%s)',t,predicate,predicate);
+execute format('create trigger audit_change after insert or update or delete on public.%I for each row execute function saas_private.audit_change()',t);
+end if; end loop; end $$;
+create index saas_plans_product on public.saas_plans(product_id);
+create index saas_subscriptions_plan on public.saas_subscriptions(plan_id,product_id);
+create index saas_subscriptions_product on public.saas_subscriptions(product_id);
+create index saas_invoices_subscription on public.saas_invoices(subscription_id);
+create index saas_tickets_company on public.saas_tickets(company_id);
+create index saas_audit_created on public.saas_audit(created_at desc);
+create view public.saas_entitlements with (security_invoker=true) as select s.id,s.company_id,c.code as company_code,s.product_id,p.code as product_code,s.plan_id,l.name as plan_name,l.employee_limit,l.features,s.starts_at,s.ends_at,case when c.status<>'active' or not p.active or not l.active then 'disabled' when s.state in ('suspended','cancelled') then s.state when now()<s.starts_at then 'pending' when now()>=s.ends_at then 'expired' else s.state end as effective_state from public.saas_subscriptions s join public.saas_companies c on c.id=s.company_id join public.saas_products p on p.id=s.product_id join public.saas_plans l on l.id=s.plan_id;
+revoke all on public.saas_entitlements from public,anon,authenticated;
+grant select on public.saas_entitlements to authenticated;
+insert into public.saas_products(code,name) values ('HR','ONE CLICK HR');
