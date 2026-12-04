@@ -1,3 +1,4 @@
+import {handleCsm} from "./csm-api.mjs";
 import session from "../api/session.js";
 import pay from "../api/pay.js";
 const SECURITY={"Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://ydqooqescfybljmosbiu.supabase.co https://yfcrmmjlvzwamzfbmvgc.supabase.co wss://yfcrmmjlvzwamzfbmvgc.supabase.co; img-src 'self' data: https://yfcrmmjlvzwamzfbmvgc.supabase.co; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Permissions-Policy":"camera=(), microphone=(), geolocation=()"};
@@ -11,6 +12,7 @@ async function asset(request,env,preview){const u=new URL(request.url);if(u.path
 export default {async fetch(request,env){const u=new URL(request.url),host=u.hostname,path=u.pathname;const preview=host===PREVIEW;if(![SaaS,PAY,PREVIEW].includes(host))return secure(denied(),true);try{if(path==="/__migration/health"&&preview&&request.method==="GET")return secure(Response.json({status:"ok",application:"oneclicksaas",mode:"read-only",databaseBinding:!!env.DB,storageBinding:!!env.FILES}),true);
 if(preview){if(!["GET","HEAD"].includes(request.method)||path.startsWith("/api/")||path.startsWith("/p/"))return secure(denied(403),true);return secure(await asset(request,env,true),true);}
 if(host===PAY){if(path==="/"||path==="/index.html")return secure(new Response(null,{status:302,headers:{Location:"/api/pay","Cache-Control":"no-store"}}));if(path==="/payment.css"||path==="/branding/one-click-wordmark-hd.svg"){if(!["GET","HEAD"].includes(request.method))return secure(denied(405));return secure(await asset(request,env,false));}}
+if(path==="/api/csm"&&host===SaaS)return secure(await handleCsm(request,env));
 if(path==="/api/session"&&host===SaaS){if(request.method!=="POST")return secure(denied(405));return secure(await adapt(session,request,u));}
 if(path==="/api/pay"||path.startsWith("/p/")){const token=path.startsWith("/p/")?path.slice(3):undefined;return secure(await adapt(pay,request,u,token));}
 if(host===PAY||path.startsWith("/api/")||!["GET","HEAD"].includes(request.method))return secure(denied());
