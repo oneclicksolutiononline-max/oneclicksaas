@@ -1,26 +1,5 @@
-# ONE CLICK SaaS
+# ONE CLICK SaaS control center
 
-Central SaaS administration platform for ONE CLICK products.
+Preview implementation: static JavaScript, Supabase Auth and PostgREST with administrator-only RLS. No server secret or dependency required. Session is held in memory; refresh requires a new login. No public signup UI. All data access requires an enabled row in saas_admins. Create the first confirmed auth user manually in Supabase Authentication > Users, then add the exact user UUID via SQL editor: insert into public.saas_admins(user_id) values ('REPLACE-WITH-VERIFIED-UUID'); Never use a shared or default password. Disable public signups in Auth settings. Do not apply database/schema.sql twice; it records the initial applied migration. The publishable API key is intended for browser use and is not an admin credential. 
 
-## Project status
-
-Initial scaffold only. No authentication, billing, tenant management, or database integration has been implemented yet.
-
-## Planned modules
-
-- Super admin authentication and authorization
-- Company and tenant management
-- Product and feature entitlements
-- Subscription plans and usage limits
-- Billing records and audit logs
-- Secure integration with ONE CLICK HR
-
-## Initial Vercel setup
-
-Import this repository using the Other framework preset. The initial static landing page is `index.html` at the repository root. No build command or environment variables are required for this placeholder.
-
-## Security
-
-Keep all database passwords, server-side keys, tokens, and customer data out of Git. Use a separate SaaS Supabase project and server-side environment variables when integration is implemented. Enable row-level security and verify tenant isolation before using real data.
-
-Do not connect existing RCL production services. No scheduled jobs or automatic database migrations are included.
+Modules: dashboard, companies, products, plans, subscriptions, calculated entitlements, manual billing records, support tickets, manual usage records, read-only audit log. No deletion UI. No automatic payment processing, tenant onboarding, enforcement in HR, realtime usage collection, password reset, MFA or scheduled jobs yet. Do not use for real customer data before independent security and authenticated end-to-end testing. Vercel preview only until approval. 
