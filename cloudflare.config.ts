@@ -1,0 +1,2 @@
+import { bindings, defineConfig } from "cf/config";
+export default defineConfig({worker:{name:"oneclicksaas",entrypoint:"./cloudflare/worker.mjs",compatibilityDate:"2026-12-01",compatibilityFlags:["nodejs_compat"],workersDev:true,previewUrls:false,assets:{runWorkerFirst:true,htmlHandling:"none",notFoundHandling:"none"},env:{ASSETS:bindings.assets(),DB:bindings.d1({id:"04790654-531c-4d1c-a5bc-85d088333b63"}),FILES:bindings.r2({name:"oneclick-saas-files"})}}});
