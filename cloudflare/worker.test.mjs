@@ -1,0 +1,9 @@
+import test from "node:test";import assert from "node:assert/strict";import worker from "./worker.mjs";
+const preview="https://oneclicksaas.oneclicksolution-online.workers.dev",prod="https://saas.oneclicksolution.online",pay="https://pay.oneclicksolution.online";
+const env={DB:{},FILES:{},ASSETS:{fetch:async()=>new Response("<html><body>UI</body></html>",{headers:{"Content-Type":"text/html"}})}};
+const req=(url,opts)=>worker.fetch(new Request(url,opts),env);
+test("preview is read-only and CSP blocks connections",async()=>{const r=await req(preview+"/");assert.equal(r.status,200);assert.match(await r.text(),/Do not enter real credentials/);assert.match(r.headers.get("Content-Security-Policy"),/connect-src 'none'/);assert.equal((await req(preview+"/api/session",{method:"POST"})).status,403);assert.equal((await req(preview+"/api/pay")).status,403);});
+test("untrusted host and pay host cannot reach SaaS",async()=>{assert.equal((await req("https://other.example/")).status,404);assert.equal((await req(pay+"/")).status,302);assert.equal((await req(pay+"/api/session",{method:"POST"})).status,404);});
+test("invalid payment token and cross-origin session fail closed",async()=>{assert.equal((await req(pay+"/p/bad")).status,404);const r=await req(prod+"/api/session",{method:"POST",headers:{Origin:"https://other.example","x-oc-session":"1"},body:'{"action":"clear"}'});assert.equal(r.status,403);});
+test("same origin clear session preserves cookie flags",async()=>{const r=await req(prod+"/api/session",{method:"POST",headers:{Origin:prod,"x-oc-session":"1"},body:'{"action":"clear"}'});assert.equal(r.status,200);assert.match(r.headers.get("Set-Cookie"),/__Host-oc_saas=/);assert.match(r.headers.get("Set-Cookie"),/HttpOnly; Secure; SameSite=Strict/);});
+test("health shows only binding presence",async()=>{const r=await req(preview+"/__migration/health");assert.equal((await r.json()).databaseBinding,true);});
