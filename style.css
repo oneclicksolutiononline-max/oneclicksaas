@@ -145,3 +145,5 @@ html:has(#login:not([hidden])),body:has(#login:not([hidden])){height:100%;overfl
 @media(max-width:560px){.header-brand .oc-header-logo{width:32px;height:32px}.account .oc-account-logo{width:28px;height:28px}.header-brand{font-size:15px;gap:5px}}
 @media(max-width:360px){.header-brand .oc-header-logo{width:28px;height:28px}.header-brand{font-size:13px}.account .oc-account-logo{display:none}}
 @media print{.oc-invoice-logo{width:220px}}
+
+@media(pointer:coarse){#login input:not([type=checkbox]){font-size:16px}}
