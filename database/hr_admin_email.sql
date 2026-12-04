@@ -5,8 +5,9 @@ create unique index saas_companies_hr_admin_email_unique on public.saas_companie
 create or replace function saas_private.guard_hr_admin_email() returns trigger language plpgsql security definer set search_path='' as $$
 begin
 if tg_op='UPDATE' then if new.admin_account_email is not distinct from old.admin_account_email then return new;end if;end if;
-if new.admin_account_email is null then return new;end if;
+if tg_op='INSERT' and new.admin_account_email is null then return new;end if;
 if (select auth.uid()) is not null and (coalesce(auth.jwt()->>'aal','')<>'aal2' or not exists(select 1 from public.saas_admins a where a.user_id=(select auth.uid()) and a.enabled)) then raise exception 'Super Admin required to change HR admin email' using errcode='42501';end if;
+if new.admin_account_email is null then if tg_op='UPDATE' and exists(select 1 from public.saas_subscriptions s where s.company_id=new.id) then raise exception 'HR admin email required for subscribed company';end if;return new;end if;
 new.admin_account_email=lower(trim(new.admin_account_email));
 perform pg_advisory_xact_lock(hashtextextended(new.admin_account_email,0));
 if exists(select 1 from public.saas_staff s where lower(s.email)=new.admin_account_email) or exists(select 1 from public.saas_admins a join auth.users u on u.id=a.user_id where lower(u.email)=new.admin_account_email) then raise exception 'Use a separate HR client email, not a SaaS account email';end if;
