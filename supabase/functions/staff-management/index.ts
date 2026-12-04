@@ -23,6 +23,7 @@ const profile=await json(await call("/rest/v1/rpc/saas_my_access","POST",{},toke
 if(!profile?.enabled||!["super_admin","staff"].includes(profile.kind))return reply({error:"Access denied"},403);
 const rate=await json(await call("/rest/v1/rpc/saas_staff_rate","POST",{p_actor:user.id}));if(rate!==true)return reply({error:"Too many requests. Try again in a minute."},429);
 if(body.action==="self_password"){
+if(profile.kind==="staff"&&profile.session_valid!==true)return reply({error:"Sign in again with the registered email"},403);
 const fresh=Math.max(0,...(Array.isArray(c.amr)?c.amr:[]).filter(x=>x.method==="totp"&&Number.isFinite(x.timestamp)).map(x=>x.timestamp));
 if(!fresh||Date.now()/1000-fresh>600||fresh>Date.now()/1000+60)return reply({error:"Fresh MFA required"},403);
 if(typeof body.password!=="string"||body.password.length<12||body.password.length>128)return reply({error:"Use a password of 12–128 characters."},400);
