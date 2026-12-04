@@ -248,3 +248,36 @@ body:has(#shell:not([hidden])) dialog p,body:has(#shell:not([hidden])) dialog co
 #ocActionLoader:focus{outline:none}#ocActionLoader::backdrop{background:transparent}
 
 body:has(#shell:not([hidden])) dialog#ocActionLoader{max-width:none;max-height:none;overflow:hidden;border-radius:0}#ocActionLoader{border-radius:0;box-shadow:none}#messageDismiss:focus-visible{outline:2px solid #a18141;outline-offset:3px}
+
+/* Full-screen workspace navigation: one visible page, one back control. */
+body.oc-workspace-active{overflow:hidden}
+body.oc-workspace-active #shell{visibility:hidden;pointer-events:none}
+body.oc-workspace-active .oc-workspace-page[hidden],.oc-workspace-page[hidden]{display:none!important}
+.oc-workspace-page:not([hidden]),#navigation.oc-workspace-page:not([hidden]),#editor.oc-workspace-page:not([hidden]),#companyProfileDialog.oc-workspace-page:not([hidden]),#issuerDialog.oc-workspace-page:not([hidden]),#billDraftDialog.oc-workspace-page:not([hidden]),#billPrintDialog.oc-workspace-page:not([hidden]){position:fixed;inset:0;margin:0;width:100%;height:100dvh;min-height:0;max-width:none;max-height:none;display:block;background:#fff;color:var(--ink);border:0;border-radius:0;box-shadow:none;padding:0;overflow:auto;overscroll-behavior:contain;z-index:20;animation:none}
+.oc-page-header{position:sticky;top:0;z-index:2;background:#fff;display:flex;align-items:center;gap:16px;min-height:72px;padding:12px clamp(16px,4vw,56px);border-bottom:1px solid var(--line)}
+.oc-page-back{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;flex-shrink:0;color:#71551f;background:#fff;border-color:#d8c6a0}
+.oc-page-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.oc-page-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;white-space:nowrap}
+.oc-page-brand img{object-fit:contain}
+.oc-page-brand strong{color:var(--gold-dark)}
+.oc-page-module{margin-left:auto;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em;text-align:right}
+.oc-page-content{width:100%;max-width:1440px;margin:0 auto;padding:clamp(20px,3.5vw,52px) clamp(16px,4vw,56px) 48px;min-width:0}
+.oc-page-content>form{width:100%;max-width:none;min-width:0}
+.oc-page-content h2{font-size:clamp(24px,3vw,34px);line-height:1.2;letter-spacing:-.035em;margin:0 0 20px}
+.oc-page-content h3{font-size:18px;margin:26px 0 10px}
+.oc-page-content>form>label{display:block;margin:14px 0;max-width:100%;min-width:0}
+.oc-page-content label input:not([type=checkbox]),.oc-page-content label select,.oc-page-content label textarea{max-width:100%}
+.oc-page-content label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px}
+.oc-page-content input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none;margin:0;accent-color:var(--gold)}
+.oc-page-content .profile-grid{gap:18px 22px;margin:20px 0}
+.oc-page-content .profile-grid label{font-size:13px}
+.oc-page-content .actions,.oc-page-content .dialog-actions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding-top:18px;margin-top:28px}
+.oc-page-content .actions button,.oc-page-content .dialog-actions button{min-height:44px}
+.oc-page-content button[hidden]{display:none!important}
+#navigation.oc-workspace-page .drawer-heading{padding:0 0 16px;border:0}
+#navigation.oc-workspace-page #nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;align-items:start;padding:0}
+#navigation.oc-workspace-page .nav-section{padding:10px;border:1px solid var(--line);border-radius:12px}
+#navigation.oc-workspace-page .drawer-footer{padding:20px 0;margin-top:20px;background:none}
+#billPrintDialog.oc-workspace-page .oc-page-content{max-width:1100px}
+@media(max-width:600px){.oc-page-header{gap:10px;min-height:62px;padding:10px 14px}.oc-page-brand{font-size:13px}.oc-page-brand img{width:26px;height:26px}.oc-page-module{display:none}.oc-page-back{padding:8px 12px}.oc-page-content{padding:22px 16px 36px}.oc-page-content .profile-grid{grid-template-columns:1fr;gap:14px}.oc-page-content .actions button:not([hidden]),.oc-page-content .dialog-actions button:not([hidden]){flex:1}}
+@media print{body.oc-workspace-active{overflow:visible}#billPrintDialog.oc-workspace-page[open]:not([hidden]){position:static!important;height:auto!important;min-height:0!important;overflow:visible!important;padding:0!important}#billPrintDialog.oc-workspace-page .oc-page-content{padding:0!important;max-width:none!important;margin:0!important}#billPrintDialog .oc-page-header,#billPrintDialog .actions,#billPrintDialog .dialog-actions{display:none!important}}
