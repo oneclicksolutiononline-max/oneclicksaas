@@ -1,6 +1,6 @@
-const BASE="https://yfcrmmjlvzwamzfbmvgc.supabase.co",KEY="sb_publishable_vPNMh3IscOcba9vTuJM2fg_KKSI06z8",COOKIE="__Host-oc_saas",DAY=86400;
+const BASE="https://yfcrmmjlvzwamzfbmvgc.supabase.co",KEY="sb_publishable_vPNMh3IscOcba9vTuJM2fg_KKSI06z8",COOKIE="__Host-oc_saas",REMEMBER_SECONDS=30*86400;
 function claims(token){return JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"))}
-function deadline(c){const t=Math.max(0,...(Array.isArray(c.amr)?c.amr:[]).filter(x=>x.method==="totp"&&Number.isFinite(x.timestamp)).map(x=>x.timestamp));return c.aal==="aal2"&&t>0&&t<=Date.now()/1000+60?t+DAY:0}
+function deadline(c){const t=Math.max(0,...(Array.isArray(c.amr)?c.amr:[]).filter(x=>x.method==="totp"&&Number.isFinite(x.timestamp)).map(x=>x.timestamp));return c.aal==="aal2"&&t>0&&t<=Date.now()/1000+60?t+REMEMBER_SECONDS:0}
 function cookie(token,seconds){return COOKIE+"="+encodeURIComponent(token)+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age="+Math.max(0,Math.floor(seconds))}
 function readCookie(req){const v=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="));return v?decodeURIComponent(v.slice(COOKIE.length+1)):""}
 async function auth(path,body,token){return fetch(BASE+path,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)})}
