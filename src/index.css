@@ -1,0 +1,5 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@theme { --color-brand-gold: #826324; --color-brand-ivory: #faf9f6; }
+:root { --background: #ffffff; --foreground: #252521; --primary: #826324; --primary-foreground: #ffffff; --border: #e8e7e3; --radius: .75rem; }
