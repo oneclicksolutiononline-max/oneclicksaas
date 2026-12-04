@@ -19,3 +19,5 @@ revoke all on function public.saas_username_login_rate(text) from public,anon,au
 grant usage on schema saas_private to service_role;
 grant select,insert,update,delete on saas_private.username_login_window to service_role;
 grant execute on function public.saas_username_login_rate(text) to service_role;
+
+alter table saas_private.username_login_window enable row level security;
