@@ -6,3 +6,11 @@ Modules: dashboard, companies, products, plans, subscriptions, calculated entitl
 
 ## Mandatory MFA
 Apply database/require_mfa.sql only to a new database after schema.sql; already applied to the current SaaS project. Business tables require AAL2 and enabled admin membership. TOTP enrollment and verification UI added; login tests required. Set Auth signup disabled, TOTP enrollment and verification enabled, secure password and JWT lifetime in the dashboard. Use a unique verified email, enroll MFA immediately. No admin account is seeded. Sessions held only in memory and locked after 10 minutes inactivity. MFA recovery requires a secure owner-managed procedure. Do not release without testing.
+
+## Management V2 (preview)
+- Company details and unique generated company codes; all companies share one SaaS database. Company records are admin-only. Customer-facing tenant membership and HR data isolation are not implemented in this control-plane preview.
+- Plan price is the rate per month, either per licensed user or flat. Yearly frequency requires a multiple of 12 billing months. Server triggers set term end, rate and total. Payment records are append-only; invoices cannot be edited financially once paid. No payment gateway; license state is based on term and administrative status, not automatic collection.
+- Private company document storage (PDF/JPEG/PNG, max 10 MiB), protected by admin plus MFA and document ownership path. Pending upload can be retried; archive retains underlying file. Do not upload real documents before authenticated integration tests.
+- Infrastructure shows live SaaS database and storage size, plus dated connector snapshots. Provider billing, Vercel storage, Cloudflare R2 bytes and automatic cross-provider monitoring are not connected; unavailable is not zero. No private provider API token is placed in frontend or Git.
+- Apply migrations management_v2.sql, billing_integrity.sql, live_storage.sql in order only on new matching database; already applied to current SaaS.
+- HR web/mobile enforcement requires a separately secured server-to-server licensing integration and tenant authorization; expiry status alone does not disable HR yet.
