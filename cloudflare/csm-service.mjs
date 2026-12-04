@@ -25,6 +25,31 @@ export function createCsmService(db){
    audit(db,crypto.randomUUID(),null,a,"plan.version.create",{id,plan_code:pcode,employee_limit:employees,storage_bytes:storage,price_minor:price,billing_months:months,pricing_mode:mode})]);
   return {id,plan_code:pcode};
  },
+ async registerFeature(actor,input){
+  const a=actorId(actor),key=clean(input.feature_key,64),label=clean(input.label,128),group=clean(input.feature_group,64),tier=integer(input.recommended_tier,1,3),dep=input.requires_feature==null?null:clean(input.requires_feature,64),module=input.module_key==null?null:clean(input.module_key,64);
+  if(!/^[a-z0-9_]+$/.test(key)||dep===key||(module&&!MODULES.includes(module))||["face_verification","attendance_photo"].includes(key))fail("CSM_INVALID_FEATURE");
+  await db.batch([stmt(db,"INSERT INTO csm_feature_catalogue(feature_key,label,feature_group,minimum_tier,module_key,requires_feature,implementation_state) VALUES(?,?,?,?,?,?,'pending')",key,label,group,tier,module,dep),audit(db,crypto.randomUUID(),null,a,"feature.catalogue.register",{key,label,group,tier,dep,module})]);
+  return {feature_key:key,implementation_state:"pending"};
+ },
+ async setTemplateFeature(actor,tier,key,enabled){
+  const a=actorId(actor),t=code(tier),f=clean(key,64);
+  if(!["BASIC","STANDARD","PREMIUM"].includes(t)||!/^[a-z0-9_]+$/.test(f)||typeof enabled!=="boolean")fail("CSM_INVALID_FEATURE");
+  await db.batch([stmt(db,"INSERT INTO csm_tier_feature_flags(tier_code,feature_key,enabled) VALUES(?,?,?) ON CONFLICT(tier_code,feature_key) DO UPDATE SET enabled=excluded.enabled",t,f,enabled?1:0),audit(db,crypto.randomUUID(),null,a,"plan.template.feature.update",{tier:t,feature:f,enabled})]);
+  return {tier_code:t,feature_key:f,enabled,existing_subscriptions_changed:false};
+ },
+ async draftAddon(actor,company,expectedRevision,input){
+  const a=actorId(actor),id=clean(company,128),rev=integer(expectedRevision,1),feature=clean(input.feature_key,64),price=integer(input.price_minor),start=new Date(input.starts_at),end=new Date(input.ends_at),addon=crypto.randomUUID(),event=crypto.randomUUID();
+  if(!/^[a-z0-9_]+$/.test(feature)||!Number.isFinite(start.valueOf())||!Number.isFinite(end.valueOf())||end<=start||end.valueOf()<=Date.now())fail("CSM_INVALID_ADDON_TERMS");
+  const exists="EXISTS(SELECT 1 FROM csm_audit WHERE id=? AND company_id=?)";
+  const res=await db.batch([
+   stmt(db,"INSERT INTO csm_audit(id,company_id,actor_id,action,details_json) SELECT ?,company_id,?,'company.addon.draft',? FROM csm_tenant_settings WHERE company_id=? AND revision=?",event,a,JSON.stringify({addon,feature,price_minor:price,starts_at:start.toISOString(),ends_at:end.toISOString()}),id,rev),
+   stmt(db,"INSERT INTO csm_tenant_addons(id,company_id,feature_key,price_minor,starts_at,ends_at) SELECT ?,?,?,?,?,? WHERE "+exists,addon,id,feature,price,start.toISOString(),end.toISOString(),event,id),
+   stmt(db,"UPDATE csm_tenant_settings SET revision=revision+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE company_id=? AND revision=? AND "+exists,id,rev,event,id)
+  ]);
+  if(changes(res[0])!==1)fail("CSM_REVISION_CONFLICT");
+  return {id:addon,company_id:id,feature_key:feature,state:"draft",revision:rev+1,access_granted:false};
+ },
+ async listAddons(actor,company){actorId(actor);return (await stmt(db,"SELECT id,feature_key,price_minor,currency,starts_at,ends_at,state FROM csm_tenant_addons WHERE company_id=? ORDER BY starts_at DESC",clean(company,128)).all()).results??[]},
  async listCatalogue(actor){actorId(actor);return (await db.prepare("SELECT * FROM csm_plan_feature_matrix ORDER BY tier_rank,feature_group,label").all()).results??[]},
  async listPlans(actor){actorId(actor);return (await db.prepare("SELECT p.*,t.price_minor,t.currency,t.billing_months,t.pricing_mode FROM csm_plan_versions p JOIN csm_plan_version_terms t ON t.plan_version_id=p.id ORDER BY p.plan_code,p.version DESC").all()).results??[]},
  async setTenantFeature(actor,company,expectedRevision,key,enabled){
