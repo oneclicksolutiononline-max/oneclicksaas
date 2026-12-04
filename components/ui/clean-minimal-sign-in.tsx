@@ -70,12 +70,12 @@ function useLoginViewport() {
       if (Math.abs(w-width)>60) { width=w; baseline=h }
       if (!typing) baseline=h
       else baseline=Math.max(baseline,h)
-      const keyboard = typing && baseline-h>100
+      const keyboard = typing && window.matchMedia('(pointer: coarse)').matches && baseline-h>100
       root.style.setProperty("--oc-visible-height",h+"px")
       root.style.setProperty("--oc-visible-top",keyboard?Math.max(0,vv?.offsetTop??0)+"px":"0px")
       root.classList.toggle("oc-compact",h<800)
       root.classList.toggle("oc-tight",h<590)
-      root.classList.toggle("oc-tiny",h<440)
+      root.classList.toggle("oc-tiny",h<440 || (w<700 && h<520))
       root.classList.toggle("oc-keyboard-open",keyboard)
       // Keep the document stationary; only reveal a focused field inside the card
       // if a very short viewport cannot fit the entire form.
