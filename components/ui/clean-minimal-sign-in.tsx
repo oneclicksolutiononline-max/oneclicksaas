@@ -20,7 +20,7 @@ export function SignIn2() {
       <label htmlFor="passwordField">Password</label>
       <div className="oc-field oc-password"><Lock size={17} aria-hidden="true"/><input id="passwordField" type="password" name="password" placeholder="Enter your password" autoComplete="current-password" required/><button id="passwordToggle" type="button" aria-label="Show password" aria-pressed="false">Show</button></div>
       <label className="remember"><input id="rememberMe" type="checkbox" name="remember"/><span>Remember me for 24 hours<small>Only on a trusted personal device.</small></span></label>
-      <button id="signinSubmit" className="oc-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
+      <button id="signinSubmit" className="oc-submit" type="submit" disabled>Sign in <span aria-hidden="true">→</span></button>
       <div className="oc-divider"><span>or continue with</span></div>
       <button id="googleSignin" className="oc-google" type="button" disabled><GoogleMark/><span>Continue with Google</span></button>
       <small id="googleStatus" className="oc-provider-status" role="status">Checking Google sign-in availability…</small>
