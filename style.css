@@ -234,3 +234,11 @@ body:has(#shell:not([hidden])) dialog p,body:has(#shell:not([hidden])) dialog co
  #shell .quick-grid button{padding-inline:9px}
 }
 @media(max-width:300px){#shell .cards,#shell .quick-grid,#shell .money-grid{grid-template-columns:minmax(0,1fr)}#shell .account{display:none}}
+
+/* Premium foreground loader; no artificial duration or fabricated percentages. */
+#ocActionLoader{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;border:0;background:rgba(250,249,246,.58);padding:20px;place-items:center;z-index:2147483000;pointer-events:none;color:#24231f;}
+#ocActionLoader:not([hidden]){display:grid}#ocActionLoader[hidden]{display:none!important}
+.oc-action-card{width:min(330px,100%);box-sizing:border-box;background:#fff;border:1px solid #e6dcc5;box-shadow:0 20px 60px rgba(55,44,20,.15);border-radius:20px;padding:24px;display:grid;justify-items:center;text-align:center;gap:16px;}
+.oc-action-emblem{position:relative;width:64px;height:64px;display:grid;place-items:center}.oc-action-emblem img{object-fit:contain}.oc-action-ring{position:absolute;inset:0;border:2px solid #eee7d9;border-top-color:#aa8132;border-right-color:#d7bd82;border-radius:50%;animation:loader-spin .85s linear infinite}
+.oc-action-card strong{display:block;font-size:16px;font-weight:650}.oc-action-card small{display:block;margin-top:6px;color:#81796a;font-size:11px}.oc-action-track{width:100%;height:3px;border-radius:5px;overflow:hidden;background:#f0ece4}.oc-action-track span{display:block;width:35%;height:100%;background:linear-gradient(90deg,transparent,#ac873a,transparent);animation:progress-sweep 1.2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.oc-action-ring,.oc-action-track span{animation:none}.oc-action-track span{width:100%;background:#b79a5b}}
