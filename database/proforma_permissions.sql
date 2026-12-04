@@ -1,0 +1,2 @@
+revoke insert on public.saas_billing_drafts from authenticated;
+grant insert(company_id,subscription_id,kind,description,sac,licensed_users,billing_months,unit_minor,pricing_mode,subtotal_minor,gst_rate,tax_mode,tax_minor,total_minor,currency,place_of_supply,issuer,recipient) on public.saas_billing_drafts to authenticated;

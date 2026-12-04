@@ -117,7 +117,7 @@ export function SignIn2() {
       <div className="oc-field oc-password"><input id="passwordField" type="password" name="password" placeholder="Enter your password" autoComplete="current-password" required/><button id="passwordToggle" type="button" aria-label="Show password" aria-pressed="false">Show</button></div>
       <label className="remember"><input id="rememberMe" type="checkbox" name="remember"/><span>Remember me<small>Only on a trusted personal device.</small></span></label>
       <button id="signinSubmit" className="oc-submit" type="submit" disabled><LogIn size={23} aria-hidden="true"/> Sign In</button>
-      <div className="oc-divider"><span>or continue with</span></div>
+      <div className="oc-auth-links"><button id="emailOtpButton" type="button">Sign in with email OTP</button><button id="forgotButton" type="button">Forgot password?</button></div><div className="oc-divider"><span>or continue with</span></div>
       <button id="googleSignin" className="oc-google" type="button" disabled><GoogleMark/><span>Continue with Google</span></button>
       <small id="googleStatus" className="oc-provider-status" role="status">Checking Google sign-in availability…</small>
     </form>
@@ -126,7 +126,7 @@ export function SignIn2() {
       <label htmlFor="mfaCode">Authenticator code</label><input id="mfaCode" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" required/>
       <button id="mfaVerify" type="submit">Verify and continue</button><button type="button" className="secondary" id="mfaCancel">Cancel</button>
     </form>
-    <div className="oc-secure"><ShieldCheck size={15} aria-hidden="true"/> <span>Authorized administrators only · MFA protected</span></div>
+    <form id="otpForm" hidden><h2 id="otpTitle">Email verification</h2><p id="otpHint"></p><label htmlFor="otpEmail">Registered email</label><input id="otpEmail" type="email" required/><button id="sendEmailCode" type="button" className="secondary">Send email code</button><label htmlFor="emailCode">Email code</label><input id="emailCode" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required/><button id="verifyEmailCode" type="submit">Verify code</button><button id="otpCancel" type="button" className="secondary">Cancel</button></form><form id="passwordSetup" hidden><h2>Set your own password</h2><p>Minimum 6 characters. Use a longer, unique password for better security.</p><label htmlFor="newPassword">New password</label><input id="newPassword" type="password" autoComplete="new-password" minLength={6} maxLength={128} required/><label htmlFor="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" autoComplete="new-password" minLength={6} maxLength={128} required/><button id="savePassword" type="submit">Save password</button><button id="passwordSetupCancel" type="button" className="secondary">Cancel</button></form><div className="oc-secure"><ShieldCheck size={15} aria-hidden="true"/> <span>Authorized administrators only · MFA protected</span></div>
   </div>
   </section>
 }

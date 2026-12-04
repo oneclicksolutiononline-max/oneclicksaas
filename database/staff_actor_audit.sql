@@ -1,0 +1,2 @@
+alter table public.saas_staff add column updated_by uuid;
+create or replace function saas_private.staff_audit() returns trigger language plpgsql security definer set search_path='' as $$ begin insert into public.saas_audit(actor,entity,entity_id,action) values(coalesce(auth.uid(),new.updated_by),'saas_staff',new.user_id,TG_OP);return new;end $$;
