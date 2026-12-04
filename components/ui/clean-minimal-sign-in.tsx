@@ -105,7 +105,7 @@ export function SignIn2() {
   useLoginViewport()
   return <section id="login" className="login oc-signin relative w-full">
     <div className="oc-corner oc-corner-top" aria-hidden="true"/><div className="oc-corner oc-corner-bottom" aria-hidden="true"/><Skyline/>
-    <div className="oc-hero"><div className="oc-brandline"><img className="oc-company-logo" src="/branding/one-click-wordmark.webp" width={340} height={73} alt="ONE CLICK SOLUTION" /></div>
+    <div className="oc-hero"><div className="oc-brandline"><img className="oc-company-logo" src="/branding/one-click-wordmark-hd.svg" width={768} height={170} alt="ONE CLICK SOLUTION" /></div>
     <h1>Sign in to your <span className="oc-accent">Workspace</span></h1>
     <p className="oc-description">Secure access to your SaaS control center.</p><span className="oc-hero-rule" aria-hidden="true"/><WorkspaceArt/></div>
     <div className="oc-login-card">
