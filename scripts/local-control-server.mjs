@@ -74,6 +74,8 @@ async function seed() {
   await mk("CEDAR-FOODS", "Cedar Synthetic Foods Ltd", "Cedar Foods", "Dev Example", "dev@cedar.synthetic.test", prem, "paid", 300);
   await o("POST", "/api/v1/clients", { company_code: "DELTA_01", legal_name: "Delta Synthetic Works", contact_name: "Nia Example", contact_email: "nia@delta.synthetic.test" });
   await o("POST", "/api/v1/admins", { email: "csm@synthetic.test", display_name: "Synthetic CSM", role: "csm" });
+  await o("POST", "/api/v1/tickets", { client_id: a.id, subject: "Payslip PDF shows old logo", details: "Synthetic ticket", priority: "normal", status: "open" });
+  await o("POST", "/api/v1/tickets", { client_id: b.id, subject: "Attendance sync delayed", priority: "urgent", status: "in_progress" });
   return secret;
 }
 

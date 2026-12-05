@@ -8,6 +8,7 @@ import { AddonNew, FeatureOverride, Invite, PayOnline, Payment, ReasonAction, St
 import { CustomPlan, FeatureEdit, Features, Plans, PublishVersion } from "./pages/catalogue"
 import { Account, AdminNew, Admins, Audit, Integration } from "./pages/admin"
 import { Payments } from "./pages/payments"
+import { TicketForm, Tickets } from "./pages/tickets"
 import { LegacyAction, LegacyHub, LegacyModule, LegacyRecordForm } from "./pages/legacy"
 
 // One sidebar for the whole SaaS: Control Center pages plus the legacy-only modules served through the
@@ -17,7 +18,7 @@ const NAV: { group: string; items: { path: string; label: string; icon: string; 
   { group: "Overview", items: [{ path: "/dashboard", label: "Dashboard", icon: "dashboard", perm: "dashboard.view" }] },
   { group: "Clients", items: [
     { path: "/clients", label: "Clients", icon: "clients", perm: "clients.view" },
-    { path: "/legacy/tickets", label: "Support tickets", icon: "support", perm: "legacy.support.view" },
+    { path: "/tickets", label: "Support tickets", icon: "support", perm: "tickets.view" },
     { path: "/legacy/documents", label: "Company documents", icon: "document", perm: "legacy.support.view" },
   ] },
   { group: "Commercial", items: [
@@ -158,9 +159,16 @@ function Route({ me }: { me: Me }) {
     case "integration": return has("integration.view") ? <Integration /> : denied
     case "account": return <Account me={me} />
     case "payments": return has("payments.view") ? <Payments /> : denied
+    case "tickets":
+      if (!has("tickets.view")) return denied
+      if (!b) return <Tickets />
+      if (b === "new") return <TicketForm />
+      if (c === "edit") return <TicketForm id={b} />
+      break
     case "legacy": {
       const d = parts[3]
       if (!b) return <LegacyHub />
+      if (b === "tickets") return <Redirect to="/tickets" /> // moved to D1
       if (!c) return <LegacyModule moduleKey={b} />
       if (c === "new") return <LegacyRecordForm moduleKey={b} />
       if (d === "edit") return <LegacyRecordForm moduleKey={b} id={c} />
@@ -169,4 +177,10 @@ function Route({ me }: { me: Me }) {
     }
   }
   return <section className="oc-page"><h1>Page not found</h1><button className="oc-btn" onClick={() => go("/dashboard")}>Go to dashboard</button></section>
+}
+
+/** Replaces an old address with its new one (keeps bookmarks working). */
+function Redirect({ to }: { to: string }) {
+  useEffect(() => { go(to, true) }, [to])
+  return null
 }

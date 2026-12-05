@@ -38,9 +38,7 @@ export const MODULES = {
   subscription_terms: { title: "Billing terms", group: "billing", table: "saas_subscription_terms", order: "starts_at.desc", view: P.billV, manage: P.billM,
     cols: ["company_id", "term_state", "licensed_users", "billing_months", "agreed_total_minor", "starts_at", "ends_at"], actions: { generate_invoice: { label: "Generate draft invoice", scope: "row" } } },
   // Support
-  tickets: { title: "Support tickets", group: "support", table: "saas_tickets", order: "created_at.desc", view: P.supV, manage: P.supM,
-    cols: ["company_id", "subject", "priority", "status", "created_at"],
-    fields: [f("company_id", "Company", "ref", { ref: "companies", refLabel: "name" }), f("subject", "Subject", "text", { max: 160 }), f("details", "Details", "textarea", { optional: true }), f("priority", "Priority", "select", { options: ["normal", "low", "high", "urgent"] }), f("status", "Status", "select", { options: ["open", "in_progress", "resolved", "closed"] })] },
+  // Support tickets moved to D1 (cloudflare/control/tickets.mjs, migration 0004).
   documents: { title: "Company documents", group: "support", table: "saas_documents", order: "created_at.desc", view: P.supV, manage: P.supM,
     cols: ["company_id", "category", "filename", "size_bytes", "status", "created_at"], actions: { upload: { label: "Upload document", scope: "module" }, download: { label: "Download", scope: "row", read: true } } },
   // Platform

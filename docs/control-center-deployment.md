@@ -7,7 +7,7 @@ The Control Center lives at `https://saas.oneclicksolution.online/control/`, wit
 ## 1. Prerequisites
 
 - **Node.js ≥ 22.18.** The `cf` CLI cannot load `cloudflare.config.ts` on 22.14.
-- `npm ci && npm test && npm run build` must pass. There are 53 tests, all run on synthetic data.
+- `npm ci && npm test && npm run build` must pass. There are 56 tests, all run on synthetic data.
 
 ## 2. Local verification (no Cloudflare access)
 
@@ -70,6 +70,8 @@ npx wrangler d1 execute oneclick-saas-db --remote --file cloudflare/migrations/0
 
 Then apply `cloudflare/migrations/0003_unified_platform.sql` the same way. It adds company-code history, the email outbox and events, payment requests and events, the legacy map and the bridge session table. It is additive and idempotent too.
 
+Then apply `cloudflare/migrations/0004_support_tickets.sql`. It creates `saas_tickets` for the Support tickets module, which now runs on D1 instead of Supabase. It is additive and idempotent, and tickets can never be deleted (a trigger blocks it, as in the legacy module).
+
 Take a backup first (`wrangler d1 export oneclick-saas-db --remote --output backup.sql`), and run the statements against a preview or staging database before production. (A read-only check on 2026-12-05 showed neither migration has been applied remotely yet.)
 
 ### 5a. One-time import of legacy companies (owner approval required)
@@ -83,6 +85,7 @@ node scripts/import-legacy.mjs --from export.json --plan-map plan-map.json --out
 - By default, the legacy `admin_account_email` is recorded as an accepted `client_admin`. Use `--no-admins` to re-invite instead.
 - Subscriptions are imported only through an explicit `plan-map.json` (legacy plan → Control Center plan version). That map is a commercial decision; nothing is guessed.
 - Legacy staff accounts cannot be migrated (passwords and MFA); the report lists them for re-invitation from **Staff & roles**.
+- **Support tickets:** after the company import, run `node scripts/import-legacy-tickets.mjs --from export.json --out legacy-tickets.sql` (or `--fetch`). It keeps each ticket's id, dates, priority and status, skips tickets whose company was not imported, and dry-runs both imports together. Until it is applied, legacy tickets stay readable in Supabase but no longer appear in the Control Center.
 - Review the SQL and report, then apply them to production with `wrangler d1 execute … --remote --file legacy-import.sql` only after approval.
 
 ### 5b. Legacy modules bridge

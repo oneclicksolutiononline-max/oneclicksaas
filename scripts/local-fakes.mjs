@@ -43,7 +43,6 @@ export function fakeLegacySupabase(password) {
     saas_companies: co, saas_plans: [plan], saas_subscriptions: subs, saas_subscription_terms: terms,
     saas_billing_drafts: [draft(subs[1], {}), draft(subs[0], { document_no: "PF-0001", submitted_at: iso(-3), payment_status: "pending", payment_token: "tok" }), issued],
     saas_invoices: [], saas_payments: [], saas_invoice_balances: [],
-    saas_tickets: [{ id: id(), company_id: co[0].id, subject: "Payslip PDF shows old logo", details: "Synthetic ticket", priority: "normal", status: "open", created_at: iso(-2) }],
     saas_documents: [], saas_products: [{ id: id(), code: "HR", name: "ONE CLICK HR", active: true, created_at: iso(-200) }],
     saas_license_clients: [], saas_ai_settings: [{ id: id(), setting: "provider", value: "disabled" }],
     saas_infra_metrics: [{ id: id(), provider: "cloudflare", scope: "workers", metric: "requests", value_numeric: 120345, unit: "count", state: "ok", observed_at: iso(-1) }],

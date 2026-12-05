@@ -8,6 +8,7 @@ import { dispatchOutbox } from "./hr-integration.mjs";
 import { dispatchEmails } from "./mailer.mjs";
 import { createPayments } from "./payments.mjs";
 import { catalogue as legacyCatalogue, createBridge } from "./legacy-bridge.mjs";
+import { createTickets } from "./tickets.mjs";
 
 export const PROD_ORIGIN = "https://saas.oneclicksolution.online";
 
@@ -143,6 +144,13 @@ export async function handleControl(request, env, ctx) {
     if (a === "payments" && !id && method === "GET") { need("payments.view"); return ok(await pay().history(url.searchParams)); }
     if (a === "subscriptions" && id && b === "payment-requests" && method === "POST") { need("payments.online"); return ok(await pay().createRequest(id, await body()), 201); }
     if (a === "payment-requests" && id && b === "cancel" && method === "POST") { need("payments.online"); return ok(await pay().cancelRequest(id)); }
+    if (a === "tickets") {
+      const tk = createTickets({ db, admin: session.admin, ipHash });
+      if (!id && method === "GET") { need("tickets.view"); return ok(await tk.list(url.searchParams)); }
+      if (!id && method === "POST") { need("tickets.manage"); return ok(await tk.create(await body()), 201); }
+      if (id && !b && method === "GET") { need("tickets.view"); return ok(await tk.get(id)); }
+      if (id && !b && method === "PATCH") { need("tickets.manage"); return ok(await tk.update(id, await body())); }
+    }
     if (a === "legacy") {
       const bridge = createBridge({ db, env, admin: session.admin, ipHash: ipHash, can: has });
       if (!id && method === "GET") return ok(legacyCatalogue(env, has));
