@@ -5,6 +5,9 @@ import { keyedHash } from "./crypto.mjs";
 import { ApiError, clientIp, fail, json, readBody, readJson } from "./http.mjs";
 import { createService } from "./service.mjs";
 import { dispatchOutbox } from "./hr-integration.mjs";
+import { dispatchEmails } from "./mailer.mjs";
+import { createPayments } from "./payments.mjs";
+import { catalogue as legacyCatalogue, createBridge } from "./legacy-bridge.mjs";
 
 export const PROD_ORIGIN = "https://saas.oneclicksolution.online";
 
@@ -25,7 +28,9 @@ const DB_ERRORS = [
   [/SAAS_FEATURE_NOT_ADDON_ELIGIBLE/, 409, "NOT_ADDON_ELIGIBLE", "That feature is not sold as an add-on."],
   [/SAAS_INVALID_LIFECYCLE/, 409, "INVALID_LIFECYCLE", "That lifecycle change is not allowed from the current state."],
   [/SAAS_INVALID_SUBSCRIPTION_STATE/, 409, "INVALID_STATE", "That subscription change is not allowed from the current state."],
-  [/SAAS_COMPANY_CODE_FROZEN/, 409, "CODE_FROZEN", "The company code is fixed once a client is active."],
+  [/SAAS_COMPANY_CODE_RESERVED/, 409, "CODE_RESERVED", "That company code was used by another client and stays reserved."],
+  [/UNIQUE constraint failed: saas_payment_requests\.subscription_id|saas_payment_request_open/, 409, "PAYMENT_REQUEST_OPEN", "An online payment request is already open for this term. Cancel it first."],
+  [/SAAS_INVALID_PAYMENT_REQUEST_STATE/, 409, "INVALID_STATE", "That payment request can no longer be changed."],
   [/FOREIGN KEY constraint failed/, 400, "INVALID_REFERENCE", "A referenced record does not exist."],
   [/(SAAS_[A-Z_]+)/, 409, null, "The change was rejected by a data integrity rule."],
 ];
@@ -85,17 +90,21 @@ export async function handleControl(request, env, ctx) {
 
     // ---------------------------------------------------------- authenticated routes
     const c = { admin: session.admin };
-    const svc = createService({ db, env, admin: session.admin, ipHash: await keyedHash(env, clientIp(request)), origin: allowedOrigin });
+    const ipHash = await keyedHash(env, clientIp(request));
+    const svc = createService({ db, env, admin: session.admin, ipHash, origin: allowedOrigin });
     const need = (perm) => requirePerm(c, perm);
     const body = () => readJson(request);
     const seg = path.split("/").slice(3); // after /api/v1
     const [a, id, b, key] = seg;
-    const kick = () => ctx?.waitUntil?.(dispatchOutbox(env).catch(() => {}));
+    const kick = () => { ctx?.waitUntil?.(dispatchOutbox(env).catch(() => {})); ctx?.waitUntil?.(dispatchEmails(env).catch(() => {})); };
+    const has = (perm) => can(session.admin, perm);
+    const pay = () => createPayments({ db, env, admin: session.admin, ipHash: ipHash });
     const mutated = async (p) => { const r = await p; kick(); return ok(r); };
 
     if (a === "dashboard" && method === "GET" && seg.length === 1) { need("dashboard.view"); return ok(await svc.dashboard()); }
     if (a === "quote" && method === "POST") { need("subscriptions.view"); return ok(await svc.quote(await body())); }
 
+    if (a === "clients" && id === "check-code" && method === "GET") { need("clients.view"); return ok(await svc.checkCode(url.searchParams)); }
     if (a === "clients") {
       if (!id && method === "GET") { need("clients.view"); return ok(await svc.listClients(url.searchParams)); }
       if (!id && method === "POST") { need("clients.manage"); return ok(await svc.createClient(await body()), 201); }
@@ -106,7 +115,7 @@ export async function handleControl(request, env, ctx) {
         need(input.action === "archive" ? "clients.archive" : "clients.lifecycle");
         return await mutated(svc.lifecycle(id, input));
       }
-      if (b === "invitations" && method === "POST") { need("invitations.manage"); return ok(await svc.createInvitation(id, await body()), 201); }
+      if (b === "invitations" && method === "POST") { need("invitations.manage"); const r = await svc.createInvitation(id, await body()); kick(); return ok(r, 201); }
       if (b === "branding" && method === "PUT") { need("branding.manage"); return await mutated(svc.updateBranding(id, await body())); }
       if (b === "logo" && !key && method === "GET") {
         need("clients.view");
@@ -128,6 +137,25 @@ export async function handleControl(request, env, ctx) {
       }
       if (b === "storage" && method === "PUT") { need("storage.manage"); return await mutated(svc.setStorageQuota(id, await body())); }
       if (b === "resync" && method === "POST") { need("clients.manage"); return await mutated(svc.retryOutbox(id)); }
+    }
+    if (a === "invitations" && id && b === "resend" && method === "POST") { need("invitations.manage"); const r = await svc.resendInvitation(id, await body()); kick(); return ok(r, 201); }
+    if (a === "email" && !id && method === "GET") { need("integration.view"); return ok(await svc.emailStatus()); }
+    if (a === "payments" && !id && method === "GET") { need("payments.view"); return ok(await pay().history(url.searchParams)); }
+    if (a === "subscriptions" && id && b === "payment-requests" && method === "POST") { need("payments.online"); return ok(await pay().createRequest(id, await body()), 201); }
+    if (a === "payment-requests" && id && b === "cancel" && method === "POST") { need("payments.online"); return ok(await pay().cancelRequest(id)); }
+    if (a === "legacy") {
+      const bridge = createBridge({ db, env, admin: session.admin, ipHash: ipHash, can: has });
+      if (!id && method === "GET") return ok(legacyCatalogue(env, has));
+      if (id === "documents" && b === "upload" && !key && method === "PUT") {
+        const bytes = await readBody(request, 10 * 1024 * 1024);
+        return ok(await bridge.uploadDocument(url.searchParams, bytes, (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase()), 201);
+      }
+      if (id === "documents" && b && key === "download" && method === "GET") return await bridge.downloadDocument(b);
+      if (id && !b && method === "GET") return ok(await bridge.list(id, url.searchParams));
+      if (id && !b && method === "POST") return ok(await bridge.create(id, await body()), 201);
+      if (id && b && !key && method === "PATCH") return ok(await bridge.update(id, b, await body()));
+      if (id && b && key && method === "POST") return ok(await bridge.action(id, key, b === "_" ? undefined : b, await body()));
+      if (id && b && key && method === "GET") return ok(await bridge.action(id, key, b === "_" ? undefined : b, {}));
     }
     if (a === "invitations" && id && b === "revoke" && method === "POST") { need("invitations.manage"); return await mutated(svc.revokeInvitation(id)); }
     if (a === "subscriptions" && id) {

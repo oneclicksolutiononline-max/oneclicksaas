@@ -39,12 +39,12 @@ async function seed() {
   const std = await o("POST", "/api/v1/plans/STANDARD/versions", { price: "99.50", pricing_mode: "per_employee", billing_months: 12, employee_limit: 150, storage_bytes: 25 * GB, trial_days: 0, features: tpl.STANDARD });
   const prem = await o("POST", "/api/v1/plans/PREMIUM/versions", { price: "25000", pricing_mode: "per_company", billing_months: 3, employee_limit: 500, storage_bytes: 100 * GB, trial_days: 30, features: tpl.PREMIUM });
   await o("PATCH", "/api/v1/features/ai", { addon_price: "1500" });
-  const mk = async (legal, display, contact, email, ver, kind, seats) => {
-    const c = await o("POST", "/api/v1/clients", { legal_name: legal, display_name: display, contact_name: contact, contact_email: email, industry: "Synthetic" });
+  const mk = async (code, legal, display, contact, email, ver, kind, seats) => {
+    const c = await o("POST", "/api/v1/clients", { company_code: code, legal_name: legal, display_name: display, contact_name: contact, contact_email: email, industry: "Synthetic" });
     await o("POST", `/api/v1/clients/${c.id}/subscriptions`, { revision: 1, plan_version_id: ver.id, kind, licensed_employees: seats, auto_renew: kind === "paid" });
     return c;
   };
-  const a = await mk("Aurora Synthetic Textiles Pvt Ltd", "Aurora Textiles", "Asha Example", "asha@aurora.synthetic.test", std, "paid", 120);
+  const a = await mk("AURORA-TEX", "Aurora Synthetic Textiles Pvt Ltd", "Aurora Textiles", "Asha Example", "asha@aurora.synthetic.test", std, "paid", 120);
   await o("POST", `/api/v1/clients/${a.id}/lifecycle`, { revision: 2, action: "start_onboarding" });
   const inv = await o("POST", `/api/v1/clients/${a.id}/invitations`, { email: "admin@aurora.synthetic.test", full_name: "Ravi Example", role: "client_admin" });
   await hrCall(env, "/api/hr/v1/invitations/redeem", { token: inv.invite_url.split("#token=")[1], email: "admin@aurora.synthetic.test", hr_user_ref: "hr-synthetic-1" });
@@ -55,11 +55,11 @@ async function seed() {
   await o("POST", `/api/v1/clients/${a.id}/addons`, { revision: 7, addon_type: "feature", feature_key: "ai", price: "1500" });
   const ad = await o("GET", `/api/v1/clients/${a.id}`);
   await o("POST", `/api/v1/subscriptions/${ad.sub.id}/payments`, { amount: "50000", method: "bank_transfer", reference: "UTR-SYNTH-001" });
-  const b = await mk("Banyan Synthetic Logistics LLP", "Banyan Logistics", "Meera Example", "meera@banyan.synthetic.test", basic, "trial", 12);
+  const b = await mk("BANYAN-LOG", "Banyan Synthetic Logistics LLP", "Banyan Logistics", "Meera Example", "meera@banyan.synthetic.test", basic, "trial", 12);
   await o("POST", `/api/v1/clients/${b.id}/lifecycle`, { revision: 2, action: "start_onboarding" });
   await o("POST", `/api/v1/clients/${b.id}/invitations`, { email: "it@banyan.synthetic.test", full_name: "Kiran Example", role: "client_admin" });
-  await mk("Cedar Synthetic Foods Ltd", "Cedar Foods", "Dev Example", "dev@cedar.synthetic.test", prem, "paid", 300);
-  await o("POST", "/api/v1/clients", { legal_name: "Delta Synthetic Works", contact_name: "Nia Example", contact_email: "nia@delta.synthetic.test" });
+  await mk("CEDAR-FOODS", "Cedar Synthetic Foods Ltd", "Cedar Foods", "Dev Example", "dev@cedar.synthetic.test", prem, "paid", 300);
+  await o("POST", "/api/v1/clients", { company_code: "DELTA_01", legal_name: "Delta Synthetic Works", contact_name: "Nia Example", contact_email: "nia@delta.synthetic.test" });
   await o("POST", "/api/v1/admins", { email: "csm@synthetic.test", display_name: "Synthetic CSM", role: "csm" });
   return secret;
 }

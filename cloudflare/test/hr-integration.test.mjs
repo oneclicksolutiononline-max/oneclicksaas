@@ -12,7 +12,7 @@ async function seedClient(env, owner) {
   const plans = data(await owner.get("/api/v1/plans"));
   const basic = plans.find((p) => p.code === "BASIC");
   const ver = data(await owner.post("/api/v1/plans/BASIC/versions", { price: "40", pricing_mode: "per_employee", billing_months: 1, employee_limit: 20, storage_bytes: 1073741824, trial_days: 7, features: basic.template_features }));
-  const c = data(await owner.post("/api/v1/clients", { legal_name: "Synthetic Integration Pvt Ltd", contact_name: "Ira Example", contact_email: "ira@integration.synthetic.test" }));
+  const c = data(await owner.post("/api/v1/clients", { company_code: "SIPL", legal_name: "Synthetic Integration Pvt Ltd", contact_name: "Ira Example", contact_email: "ira@integration.synthetic.test" }));
   data(await owner.post(`/api/v1/clients/${c.id}/subscriptions`, { revision: 1, plan_version_id: ver.id, kind: "trial", licensed_employees: 5 }));
   return c;
 }

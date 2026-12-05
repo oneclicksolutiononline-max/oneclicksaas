@@ -53,7 +53,11 @@ function parse(body) {
 }
 async function resolveClient(db, o) {
   if (o.client_id) return db.prepare("SELECT id FROM saas_clients WHERE id=?").bind(v.id(o.client_id, "client_id")).first();
-  if (o.company_code) return db.prepare("SELECT id FROM saas_clients WHERE company_code=?").bind(v.companyCode(o.company_code)).first();
+  if (o.company_code) {
+    // A renamed client is still found by its previous (reserved) code, so stale HR calls never miss or misroute.
+    const code = v.companyCode(o.company_code);
+    return db.prepare("SELECT id FROM saas_clients WHERE company_code=? UNION ALL SELECT client_id AS id FROM saas_company_code_history WHERE code=? LIMIT 1").bind(code, code).first();
+  }
   v.badInput("client_id", "client_id or company_code required.");
 }
 const hrAudit = (db, action, o = {}) => auditStmt(db, { actorType: "hr", actorId: "oneclickhr", action, ...o });
@@ -153,7 +157,8 @@ const BACKOFF_MIN = [1, 5, 15, 60, 180, 360, 720, 1440];
 export async function dispatchOutbox(env, { limit = 25, fetcher = fetch } = {}) {
   const db = env.DB;
   if (env.HR_INTEGRATION_ENABLED !== "true" || !secrets(env).length || !(env.HR_INTEGRATION_URL || env.HR_SERVICE)) return { attempted: 0, skipped: "not_configured" };
-  const due = (await db.prepare("SELECT * FROM saas_hr_outbox WHERE status IN('pending','failed') AND attempts<? AND next_attempt_at<=? ORDER BY created_at LIMIT ?").bind(BACKOFF_MIN.length + 2, new Date().toISOString(), limit).all()).results ?? [];
+  // 1 s tolerance on "due": SQLite rounds its own "now" slightly ahead of the JS clock.
+  const due = (await db.prepare("SELECT * FROM saas_hr_outbox WHERE status IN('pending','failed') AND attempts<? AND next_attempt_at<=? ORDER BY created_at LIMIT ?").bind(BACKOFF_MIN.length + 2, new Date(Date.now() + 1000).toISOString(), limit).all()).results ?? [];
   const svc = createService({ db, env, admin: null });
   let delivered = 0;
   for (const ev of due) {

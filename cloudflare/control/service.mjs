@@ -5,12 +5,12 @@ import { randomToken, sha256Hex } from "./crypto.mjs";
 import { accessState, addMonths, buildSnapshot, computeLimits, quote, resolveFeatures } from "./entitlements.mjs";
 import * as v from "./http.mjs";
 import { fail } from "./http.mjs";
+import { emailProvider, queueInvitationEmail, renderInvitation } from "./mailer.mjs";
 
 const DAY = 86400000;
 const nowIso = () => new Date().toISOString();
 const all = async (stmt) => (await stmt.all()).results ?? [];
 const guard = (db, sql, ...args) => db.prepare("INSERT INTO saas_guard(ok) SELECT " + sql).bind(...args);
-const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const RESERVED_CODES = new Set(["ADMIN", "ROOT", "SAAS", "TEST", "DEMO", "SUPPORT", "ONECLICK", "SYSTEM"]);
 const INVITE_TTL_MS = 7 * DAY;
 
@@ -49,7 +49,7 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
 
   // ------------------------------------------------------------ client state & snapshot
   async function loadState(clientId) {
-    const [client, subs, catalogue, addons, overrides, branding, invitations, usage] = await db.batch([
+    const [client, subs, catalogue, addons, overrides, branding, invitations, usage, codes] = await db.batch([
       db.prepare("SELECT * FROM saas_clients WHERE id=?").bind(clientId),
       db.prepare("SELECT * FROM saas_subscriptions WHERE client_id=? ORDER BY (status IN('trial','active','suspended')) DESC, created_at DESC LIMIT 1").bind(clientId),
       db.prepare("SELECT feature_key,label,feature_group,module_key,requires_feature,status,addon_eligible,addon_price_minor,recommended_tier,description,sort_order FROM saas_features ORDER BY sort_order,label"),
@@ -58,6 +58,7 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
       db.prepare("SELECT * FROM saas_client_branding WHERE client_id=?").bind(clientId),
       db.prepare("SELECT id,email,full_name,role,status,expires_at,hr_user_ref,created_at,accepted_at,revoked_at FROM saas_invitations WHERE client_id=? ORDER BY created_at DESC").bind(clientId),
       db.prepare("SELECT * FROM saas_client_usage WHERE client_id=?").bind(clientId),
+      db.prepare("SELECT code,retired_at FROM saas_company_code_history WHERE client_id=? ORDER BY retired_at DESC").bind(clientId),
     ]);
     const c = client.results?.[0];
     if (!c) fail(404, "NOT_FOUND", "Client not found.");
@@ -72,24 +73,28 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
       plan = version ? { code: version.plan_code, name: version.plan_name, kind: version.kind } : null;
       planFeatures = (pf.results ?? []).map((r) => r.feature_key);
     }
-    return { client: c, sub, version, plan, planFeatures, catalogue: catalogue.results ?? [], addons: addons.results ?? [], overrides: overrides.results ?? [], branding: branding.results?.[0] ?? null, invitations: invitations.results ?? [], usage: usage.results?.[0] ?? null };
+    return { client: c, sub, version, plan, planFeatures, catalogue: catalogue.results ?? [], addons: addons.results ?? [], overrides: overrides.results ?? [], branding: branding.results?.[0] ?? null, invitations: invitations.results ?? [], usage: usage.results?.[0] ?? null, previousCodes: (codes.results ?? []).map((r) => r.code) };
   }
 
-  async function generateCode(name) {
-    const letters = name.toUpperCase().normalize("NFKD").replace(/[^A-Z ]/g, "").split(" ").filter(Boolean);
-    let prefix = letters.length > 1 ? letters.slice(0, 4).map((w) => w[0]).join("") : (letters[0] || "OC").slice(0, 4);
-    if (prefix.length < 2) prefix = (prefix + "OC").slice(0, 2);
-    for (let i = 0; i < 12; i++) {
-      const rnd = crypto.getRandomValues(new Uint8Array(4));
-      const code = `${prefix}-${[...rnd].map((b) => CODE_ALPHABET[b % 32]).join("")}`;
-      if (!(await db.prepare("SELECT 1 FROM saas_clients WHERE company_code=?").bind(code).first())) return code;
-    }
-    fail(503, "CODE_GENERATION_FAILED", "Could not generate a unique company code. Try again.");
+  /** Availability of a manually entered company code (for a new client, or for clientId when renaming). */
+  async function codeStatus(raw, clientId = null) {
+    const code = v.companyCode(raw);
+    if (RESERVED_CODES.has(code)) return { code, available: false, reason: "reserved", message: "That code is reserved by ONE CLICK." };
+    const [cur, hist] = await db.batch([
+      db.prepare("SELECT id FROM saas_clients WHERE company_code=?").bind(code),
+      db.prepare("SELECT client_id FROM saas_company_code_history WHERE code=?").bind(code),
+    ]);
+    const owner = cur.results?.[0]?.id, former = hist.results?.[0]?.client_id;
+    if (owner && owner !== clientId) return { code, available: false, reason: "in_use", message: "Another client already uses this code." };
+    if (owner && owner === clientId) return { code, available: true, reason: "current", message: "This is the client's current code." };
+    if (former && former !== clientId) return { code, available: false, reason: "retired", message: "This code belonged to another client and stays reserved." };
+    return { code, available: true, reason: former ? "own_previous" : "free", message: former ? "This client used this code before; it can be restored." : "Available." };
   }
 
   const svc = {
     loadState,
     async snapshot(clientId) { return buildSnapshot(await loadState(clientId)); },
+    async checkCode(query) { return codeStatus(query.get("code") || "", query.get("client_id") || null); },
 
     // ---------------------------------------------------------- dashboard
     async dashboard() {
@@ -157,17 +162,23 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
       const access = accessState(state.client, state.sub);
       const features = resolveFeatures(state);
       const limits = computeLimits(state);
-      const [history, payments, plans] = await db.batch([
+      const [history, payments, plans, emails, requests] = await db.batch([
         db.prepare("SELECT s.*,v.plan_code,v.version AS plan_version FROM saas_subscriptions s JOIN saas_plan_versions v ON v.id=s.plan_version_id WHERE s.client_id=? ORDER BY s.created_at DESC LIMIT 50").bind(state.client.id),
         db.prepare("SELECT p.* FROM saas_payments p JOIN saas_subscriptions s ON s.id=p.subscription_id WHERE s.client_id=? ORDER BY p.received_at DESC LIMIT 100").bind(state.client.id),
         db.prepare("SELECT code,name FROM saas_plans WHERE client_id=?").bind(state.client.id),
+        db.prepare("SELECT id,invitation_id,status,last_error,attempts,created_at,sent_at,delivered_at FROM saas_email_messages WHERE client_id=? ORDER BY created_at DESC LIMIT 100").bind(state.client.id),
+        db.prepare("SELECT id,subscription_id,amount_minor,currency,gateway,status,checkout_url,expires_at,created_at,paid_at,last_error,note FROM saas_payment_requests WHERE client_id=? ORDER BY created_at DESC LIMIT 50").bind(state.client.id),
       ]);
+      const latestEmail = new Map();
+      for (const e of emails.results ?? []) if (!latestEmail.has(e.invitation_id)) latestEmail.set(e.invitation_id, e);
       const paid = new Map();
       for (const p of payments.results ?? []) paid.set(p.subscription_id, (paid.get(p.subscription_id) ?? 0) + p.amount_minor);
       return {
         ...state, access, features, limits,
         subscriptions: (history.results ?? []).map((s) => ({ ...s, paid_minor: paid.get(s.id) ?? 0, balance_minor: s.total_amount_minor - (paid.get(s.id) ?? 0) })),
-        payments: payments.results ?? [], custom_plans: plans.results ?? [],
+        invitations: state.invitations.map((i) => ({ ...i, email_delivery: latestEmail.get(i.id) ?? null })),
+        payments: payments.results ?? [], custom_plans: plans.results ?? [], payment_requests: requests.results ?? [],
+        email_configured: !!emailProvider(env), previous_codes: state.previousCodes,
         snapshot: buildSnapshot(state),
       };
     },
@@ -183,8 +194,10 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
         gstin: v.gstin(body.gstin),
         address: v.multiline(body.address, "address", 500),
       };
-      let code = body.company_code ? v.companyCode(body.company_code) : await generateCode(display);
-      if (RESERVED_CODES.has(code.split("-")[0]) && code.split("-").length === 1) fail(409, "CODE_RESERVED", "That company code is reserved.");
+      if (!body.company_code) v.badInput("company_code", "Enter the company code.");
+      const st = await codeStatus(body.company_code);
+      if (!st.available) fail(409, st.reason === "in_use" ? "CODE_TAKEN" : "CODE_RESERVED", st.message);
+      const code = st.code;
       const id = crypto.randomUUID();
       await db.batch([
         db.prepare("INSERT INTO saas_clients(id,company_code,legal_name,display_name,industry,contact_name,contact_email,contact_phone,gstin,address,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
@@ -208,10 +221,11 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
       if ("gstin" in body) fields.gstin = v.gstin(body.gstin);
       if ("address" in body) fields.address = v.multiline(body.address, "address", 500);
       if ("company_code" in body) {
-        const code = body.company_code === "generate" ? await generateCode(fields.display_name || c.display_name) : v.companyCode(body.company_code);
-        if (code !== c.company_code) {
-          if (!["draft", "onboarding"].includes(c.lifecycle)) fail(409, "CODE_FROZEN", "The company code is fixed once a client is active.");
-          fields.company_code = code;
+        const st = await codeStatus(body.company_code, c.id);
+        if (!st.available) fail(409, st.reason === "in_use" ? "CODE_TAKEN" : "CODE_RESERVED", st.message);
+        if (st.code !== c.company_code) {
+          if (c.lifecycle === "archived") fail(409, "CLIENT_ARCHIVED", "Archived clients cannot be renamed.");
+          fields.company_code = st.code;
         }
       }
       const keys = Object.keys(fields);
@@ -221,6 +235,7 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
         db.prepare(`UPDATE saas_clients SET ${keys.map((k) => k + "=?").join(",")} WHERE id=?`).bind(...keys.map((k) => fields[k]), c.id),
         ...touch(c.id, null),
         audit("client.update", { targetType: "client", targetId: c.id, clientId: c.id, details: fields }),
+        ...(fields.company_code ? [audit("client.code_change", { targetType: "client", targetId: c.id, clientId: c.id, details: { from: c.company_code, to: fields.company_code } })] : []),
       ]);
       return { id: c.id, revision: r + 1 };
     },
@@ -254,6 +269,8 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
     // ---------------------------------------------------------- invitations
     async createInvitation(clientId, body) {
       const c = await getClientRow(clientId);
+      const provider = emailProvider(env);
+      const sendEmail = provider && body.send_email !== false;
       if (!["draft", "onboarding", "active"].includes(c.lifecycle)) fail(409, "CLIENT_NOT_OPEN", "Invitations are not available for suspended or archived clients.");
       const addr = v.email(body.email);
       const name = v.text(body.full_name, "full_name", { min: 2, max: 120 });
@@ -263,13 +280,38 @@ export function createService({ db, env, admin, ipHash, origin = "https://saas.o
       if (existing?.status === "accepted") fail(409, "ALREADY_ACCEPTED", "That person is already an administrator for this client.");
       if (existing) stmts.push(db.prepare("UPDATE saas_invitations SET status='revoked',revoked_at=? WHERE id=? AND status='pending'").bind(nowIso(), existing.id));
       const token = randomToken(32), id = crypto.randomUUID(), expires = new Date(Date.now() + INVITE_TTL_MS).toISOString();
+      const base = (env.HR_INVITE_URL || "https://hr.oneclicksolution.online/invite").replace(/[?#].*$/, "");
+      const inviteUrl = `${base}#token=${token}`;
       stmts.push(
         db.prepare("INSERT INTO saas_invitations(id,client_id,email,full_name,role,token_hash,expires_at,created_by) VALUES(?,?,?,?,?,?,?,?)").bind(id, c.id, addr, name, role, await sha256Hex(token), expires, actor),
-        audit(existing ? "invitation.reissue" : "invitation.create", { targetType: "invitation", targetId: id, clientId: c.id, details: { email: addr, role, replaced: existing?.id ?? null } }),
+        audit(existing ? "invitation.reissue" : "invitation.create", { targetType: "invitation", targetId: id, clientId: c.id, details: { email: addr, role, replaced: existing?.id ?? null, delivery: sendEmail ? "email" : "manual_link" } }),
       );
+      let messageId = null;
+      if (sendEmail) {
+        messageId = crypto.randomUUID();
+        const brand = await db.prepare("SELECT primary_color,accent_color FROM saas_client_branding WHERE client_id=?").bind(c.id).first();
+        const content = renderInvitation({ companyName: c.display_name, companyCode: c.company_code, fullName: name, role, inviteUrl, expiresAt: expires, brand: brand ?? {} });
+        stmts.push(await queueInvitationEmail(env, db, { messageId, clientId: c.id, invitationId: id, to: addr, content, actor }));
+      }
       await db.batch(stmts);
-      const base = (env.HR_INVITE_URL || "https://hr.oneclicksolution.online/invite").replace(/[?#].*$/, "");
-      return { id, email: addr, role, expires_at: expires, company_code: c.company_code, invite_url: `${base}#token=${token}`, shown_once: true };
+      // When emailed, the link is never shown to staff: only the invitee receives the single-use token.
+      if (sendEmail) return { id, email: addr, role, expires_at: expires, company_code: c.company_code, delivery: { method: "email", status: "queued", message_id: messageId, provider } };
+      return { id, email: addr, role, expires_at: expires, company_code: c.company_code, invite_url: inviteUrl, shown_once: true, delivery: { method: "manual_link", status: provider ? "not_requested" : "not_configured" } };
+    },
+    /** Resend = reissue: a fresh single-use link replaces the old one (which stops working), then it is emailed again. */
+    async resendInvitation(invitationId, body = {}) {
+      const inv = await db.prepare("SELECT * FROM saas_invitations WHERE id=?").bind(v.id(invitationId)).first();
+      if (!inv) fail(404, "NOT_FOUND", "Invitation not found.");
+      if (inv.status !== "pending") fail(409, "INVITATION_CLOSED", inv.status === "accepted" ? "This invitation was already accepted." : "This invitation was revoked. Create a new one.");
+      return svc.createInvitation(inv.client_id, { email: inv.email, full_name: inv.full_name, role: inv.role, send_email: body.send_email });
+    },
+    async emailStatus() {
+      const provider = emailProvider(env);
+      const [counts, recent] = await db.batch([
+        db.prepare("SELECT status,count(*) AS n FROM saas_email_messages GROUP BY status"),
+        db.prepare("SELECT m.id,m.status,m.to_email,m.subject,m.attempts,m.last_error,m.created_at,m.sent_at,m.delivered_at,c.display_name,c.id AS client_id FROM saas_email_messages m JOIN saas_clients c ON c.id=m.client_id ORDER BY m.created_at DESC LIMIT 25"),
+      ]);
+      return { provider, configured: !!provider, from: provider ? env.EMAIL_FROM : null, webhook_configured: typeof env.RESEND_WEBHOOK_SECRET === "string" && env.RESEND_WEBHOOK_SECRET.length >= 16, counts: Object.fromEntries((counts.results ?? []).map((r) => [r.status, r.n])), recent: recent.results ?? [] };
     },
     async revokeInvitation(invitationId) {
       const inv = await db.prepare("SELECT * FROM saas_invitations WHERE id=?").bind(v.id(invitationId)).first();

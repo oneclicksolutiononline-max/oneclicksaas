@@ -127,7 +127,8 @@ UPDATE saas_features SET status='planned' WHERE feature_key IN('recruitment','tr
 -- ---------------------------------------------------------------- clients
 CREATE TABLE IF NOT EXISTS saas_clients (
  id TEXT PRIMARY KEY NOT NULL,
- company_code TEXT NOT NULL UNIQUE CHECK(length(company_code) BETWEEN 4 AND 20 AND company_code=upper(company_code) AND company_code NOT GLOB '*[^A-Z0-9-]*' AND substr(company_code,1,1) GLOB '[A-Z]'),
+ -- Same rule as ONE CLICK HR (hr_client_companies) and the legacy Supabase app: 3-32 chars, A-Z 0-9 _ -, alphanumeric first.
+ company_code TEXT NOT NULL UNIQUE CHECK(length(company_code) BETWEEN 3 AND 32 AND company_code=upper(company_code) AND company_code NOT GLOB '*[^A-Z0-9_-]*' AND substr(company_code,1,1) GLOB '[A-Z0-9]'),
  legal_name TEXT NOT NULL CHECK(length(trim(legal_name)) BETWEEN 2 AND 200),
  display_name TEXT NOT NULL CHECK(length(trim(display_name)) BETWEEN 2 AND 120),
  industry TEXT NOT NULL DEFAULT '' CHECK(length(industry)<=80),
@@ -147,7 +148,7 @@ CREATE TABLE IF NOT EXISTS saas_clients (
 );
 CREATE INDEX IF NOT EXISTS saas_clients_lifecycle ON saas_clients(lifecycle,display_name);
 CREATE TRIGGER IF NOT EXISTS saas_client_no_delete BEFORE DELETE ON saas_clients BEGIN SELECT RAISE(ABORT,'SAAS_ARCHIVE_INSTEAD'); END;
-CREATE TRIGGER IF NOT EXISTS saas_client_code_frozen BEFORE UPDATE OF company_code ON saas_clients WHEN OLD.lifecycle NOT IN('draft','onboarding') AND OLD.company_code<>NEW.company_code BEGIN SELECT RAISE(ABORT,'SAAS_COMPANY_CODE_FROZEN'); END;
+-- Company codes are editable at any lifecycle stage (owner decision 2026-12-05); old codes stay reserved in saas_company_code_history (0003).
 CREATE TRIGGER IF NOT EXISTS saas_client_lifecycle_guard BEFORE UPDATE OF lifecycle ON saas_clients WHEN OLD.lifecycle<>NEW.lifecycle AND NOT (
  (OLD.lifecycle='draft' AND NEW.lifecycle IN('onboarding','archived')) OR
  (OLD.lifecycle='onboarding' AND NEW.lifecycle IN('draft','active','archived')) OR
@@ -300,13 +301,20 @@ CREATE TABLE IF NOT EXISTS saas_payments (
  id TEXT PRIMARY KEY NOT NULL,
  subscription_id TEXT NOT NULL REFERENCES saas_subscriptions(id) ON DELETE RESTRICT,
  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>0),
- method TEXT NOT NULL CHECK(method IN('bank_transfer','upi','cheque','card','cash','other')),
+ method TEXT NOT NULL CHECK(method IN('bank_transfer','upi','cheque','card','cash','other','online')),
+ channel TEXT NOT NULL DEFAULT 'manual' CHECK(channel IN('manual','gateway')),
+ payment_request_id TEXT,
+ gateway TEXT,
+ gateway_payment_id TEXT,
  reference TEXT NOT NULL CHECK(length(trim(reference)) BETWEEN 1 AND 120),
  received_at TEXT NOT NULL CHECK(julianday(received_at) IS NOT NULL),
  recorded_by TEXT NOT NULL,
  recorded_at TEXT NOT NULL DEFAULT(strftime('%Y-%m-%dT%H:%M:%fZ','now')),
- UNIQUE(subscription_id,reference)
+ UNIQUE(subscription_id,reference),
+ CHECK((channel='manual' AND gateway IS NULL AND gateway_payment_id IS NULL) OR (channel='gateway' AND gateway IS NOT NULL AND gateway_payment_id IS NOT NULL AND payment_request_id IS NOT NULL))
 );
+-- A gateway payment can be recorded at most once, whatever the webhook retry pattern.
+CREATE UNIQUE INDEX IF NOT EXISTS saas_payment_gateway_once ON saas_payments(gateway,gateway_payment_id) WHERE channel='gateway';
 CREATE TRIGGER IF NOT EXISTS saas_payment_no_update BEFORE UPDATE ON saas_payments BEGIN SELECT RAISE(ABORT,'SAAS_PAYMENTS_APPEND_ONLY'); END;
 CREATE TRIGGER IF NOT EXISTS saas_payment_no_delete BEFORE DELETE ON saas_payments BEGIN SELECT RAISE(ABORT,'SAAS_PAYMENTS_APPEND_ONLY'); END;
 

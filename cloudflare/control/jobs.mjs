@@ -2,6 +2,8 @@
 import { auditStmt } from "./auth.mjs";
 import { addMonths, quote } from "./entitlements.mjs";
 import { dispatchOutbox } from "./hr-integration.mjs";
+import { dispatchEmails } from "./mailer.mjs";
+import { expirePaymentRequests } from "./payments.mjs";
 
 const DAY = 86400000;
 const bump = (db, clientId) => [
@@ -56,6 +58,8 @@ export async function prune(env, now = Date.now()) {
 export async function scheduled(env) {
   const expiries = await processExpiries(env);
   await prune(env);
+  await expirePaymentRequests(env);
   const outbox = await dispatchOutbox(env);
-  return { expiries, outbox };
+  const email = await dispatchEmails(env);
+  return { expiries, outbox, email };
 }

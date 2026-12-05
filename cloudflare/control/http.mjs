@@ -93,7 +93,8 @@ export function color(v, field) {
 }
 export function companyCode(v, field = "company_code") {
   const s = typeof v === "string" ? v.trim().toUpperCase() : "";
-  if (!/^[A-Z][A-Z0-9-]{3,19}$/.test(s) || s.includes("--") || s.endsWith("-")) badInput(field, "Company code: 4–20 characters, letters, digits and single hyphens, starting with a letter.");
+  // Shared rule with ONE CLICK HR and the legacy app: 3–32 chars, A–Z 0–9 _ -, starting with a letter or digit.
+  if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(s)) badInput(field, "Company code: 3–32 characters (A–Z, 0–9, hyphen, underscore), starting with a letter or digit.");
   return s;
 }
 export function gstin(v) {

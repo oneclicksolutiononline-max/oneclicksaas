@@ -37,12 +37,17 @@ test("full client journey with synthetic data", async (t) => {
     assert.match(bad.body.error.message, /requires month/);
   });
 
-  await t.test("CSM creates a client with a generated company code", async () => {
-    client = data(await csm.post("/api/v1/clients", { legal_name: "Synthetic Widgets Private Limited", display_name: "Synthetic Widgets", contact_name: "Asha Example", contact_email: "asha@widgets.synthetic.test", contact_phone: "+91 90000 00000", gstin: "27AAAAA0000A1Z5", industry: "Manufacturing" }));
-    assert.match(client.company_code, /^SW-[2-9A-HJ-NP-Z]{4}$/);
+  await t.test("CSM creates a client with a manually entered company code after an availability check", async () => {
+    const free = data(await csm.get("/api/v1/clients/check-code?code=sw-0001"));
+    assert.deepEqual([free.code, free.available, free.reason], ["SW-0001", true, "free"]);
+    assert.equal((await csm.post("/api/v1/clients", { legal_name: "No Code Co", contact_name: "Bo Example", contact_email: "bo@x.synthetic.test" })).status, 400);
+    assert.equal(data(await csm.get("/api/v1/clients/check-code?code=ADMIN")).reason, "reserved");
+    client = data(await csm.post("/api/v1/clients", { company_code: "sw-0001", legal_name: "Synthetic Widgets Private Limited", display_name: "Synthetic Widgets", contact_name: "Asha Example", contact_email: "asha@widgets.synthetic.test", contact_phone: "+91 90000 00000", gstin: "27AAAAA0000A1Z5", industry: "Manufacturing" }));
+    assert.equal(client.company_code, "SW-0001");
+    assert.equal(data(await csm.get("/api/v1/clients/check-code?code=SW-0001")).reason, "in_use");
     const dup = await csm.post("/api/v1/clients", { legal_name: "Another Co", contact_name: "Bo Example", contact_email: "bo@x.synthetic.test", company_code: client.company_code });
     assert.equal(dup.status, 409);
-    const bad = await csm.post("/api/v1/clients", { legal_name: "Bad Code Co", contact_name: "Bo Example", contact_email: "bo@x.synthetic.test", company_code: "1BAD" });
+    const bad = await csm.post("/api/v1/clients", { legal_name: "Bad Code Co", contact_name: "Bo Example", contact_email: "bo@x.synthetic.test", company_code: "A" });
     assert.equal(bad.status, 400);
   });
 
@@ -104,8 +109,24 @@ test("full client journey with synthetic data", async (t) => {
     assert.deepEqual(snap.administrators.map((a) => a.email), ["admin@widgets.synthetic.test"]);
     const code = await data(await owner.get("/api/v1/clients/" + client.id)).client.company_code;
     assert.equal(code, "SYNWIDGETS");
-    const frozen = await csm.patch("/api/v1/clients/" + client.id, { revision: (await refresh()).client.revision, company_code: "OTHERCODE" });
-    assert.equal(frozen.status, 409);
+    // Company codes stay editable after activation; the old code stays reserved and HR is told via the snapshot.
+    const renamed = data(await csm.patch("/api/v1/clients/" + client.id, { revision: (await refresh()).client.revision, company_code: "SYN_WIDGETS" }));
+    assert.ok(renamed.revision > 0);
+    const snap2 = (await hrCall(env, "/api/hr/v1/entitlements", { company_code: "SYNWIDGETS" })).body.snapshot; // stale code still resolves
+    assert.equal(snap2.client.company_code, "SYN_WIDGETS");
+    assert.deepEqual(snap2.client.previous_codes, ["SYNWIDGETS", "SW-0001"].filter((c) => snap2.client.previous_codes.includes(c)));
+    assert.ok(snap2.client.previous_codes.includes("SYNWIDGETS"));
+    assert.equal(data(await csm.get("/api/v1/clients/check-code?code=SYNWIDGETS")).reason, "retired");
+    const steal = await csm.post("/api/v1/clients", { company_code: "SYNWIDGETS", legal_name: "Code Thief Pvt Ltd", contact_name: "Bo Example", contact_email: "bo@thief.synthetic.test" });
+    assert.equal(steal.status, 409);
+    assert.equal(steal.body.error.code, "CODE_RESERVED");
+    assert.equal(data(await csm.get("/api/v1/clients/check-code?code=SYNWIDGETS&client_id=" + client.id)).reason, "own_previous");
+    data(await csm.patch("/api/v1/clients/" + client.id, { revision: (await refresh()).client.revision, company_code: "SYNWIDGETS" }));
+    const back = await refresh();
+    assert.equal(back.client.company_code, "SYNWIDGETS");
+    assert.ok(back.previous_codes.includes("SYN_WIDGETS") && !back.previous_codes.includes("SYNWIDGETS"));
+    const audit = data(await owner.get("/api/v1/audit?action=client.code_change"));
+    assert.ok(audit.items.some((r) => r.action === "client.code_change" && r.details.from === "SYNWIDGETS"));
   });
 
   await t.test("HR usage reports drive seat and storage enforcement", async () => {
@@ -170,7 +191,7 @@ test("full client journey with synthetic data", async (t) => {
   });
 
   await t.test("payroll add-on on a Basic plan is refused because its prerequisite chain is missing", async () => {
-    const other = data(await csm.post("/api/v1/clients", { legal_name: "Synthetic Basic Traders LLP", contact_name: "Meera Example", contact_email: "meera@basic.synthetic.test" }));
+    const other = data(await csm.post("/api/v1/clients", { company_code: "SBT_01", legal_name: "Synthetic Basic Traders LLP", contact_name: "Meera Example", contact_email: "meera@basic.synthetic.test" }));
     data(await billing.post(`/api/v1/clients/${other.id}/subscriptions`, { revision: 1, plan_version_id: ver.BASIC.id, licensed_employees: 5 }));
     const r = await billing.post(`/api/v1/clients/${other.id}/addons`, { revision: 2, addon_type: "feature", feature_key: "payroll", price: "999" });
     assert.equal(r.status, 409);

@@ -108,7 +108,8 @@ export function buildSnapshot(state, now = Date.now()) {
     schema: SNAPSHOT_SCHEMA,
     issued_at: new Date(now).toISOString(),
     revision: client.revision,
-    client: { id: client.id, company_code: client.company_code, legal_name: client.legal_name, display_name: client.display_name, lifecycle: client.lifecycle },
+    // previous_codes: codes this client used before (still reserved to it). HR keys on client.id and renames on change.
+    client: { id: client.id, company_code: client.company_code, previous_codes: state.previousCodes ?? [], legal_name: client.legal_name, display_name: client.display_name, lifecycle: client.lifecycle },
     access: { allowed: access.allowed, status: access.status, reason: access.reason, valid_until: access.valid_until ?? null, grace_until: access.allowed ? access.grace_until : null },
     plan: plan && version ? { code: plan.code, name: plan.name, kind: plan.kind, version: version.version, version_id: version.id } : null,
     limits: { employees: access.allowed ? limits.employees : 0, storage_bytes: access.allowed ? limits.storage_bytes : 0 },
