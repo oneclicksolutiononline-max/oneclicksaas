@@ -82,6 +82,98 @@ async function signedPost(url, payload, secret, audience = "oneclick-hr->oneclic
 | 413 | `BODY_TOO_LARGE` | The body is over 64 KiB. |
 | 404 | (endpoint specific) | The client, invitation or logo was not found. |
 
+### Company codes (changed in v1.1, additive)
+
+- Codes are entered manually by the Super Admin and follow the same rule as HR's `hr_client_companies`: `^[A-Z0-9][A-Z0-9_-]{2,31}# ONE CLICK SaaS ↔ ONE CLICK HR integration contract (v1)
+
+Status: **implemented on the SaaS side** (branch `saas-control-center`). The HR side still has to build the items marked **HR must implement**.
+
+## 1. Principles
+
+- **Ownership:** SaaS owns clients, company codes, plans, subscriptions, feature entitlements, limits, branding and administrator invitations. HR owns employees, attendance, payroll and documents, and it *enforces* what SaaS grants.
+- **Separate databases:** SaaS (`oneclick-saas-db`) and HR never share a database, and neither side reads the other's tables. Every exchange goes through the signed HTTP calls below.
+- **Server to server only:** no browser ever calls these endpoints, and the shared secret never reaches a client device.
+- **Fail closed:** if HR cannot get a valid snapshot, it must deny access to paid features and must not grant more than the last snapshot it verified.
+
+## 2. Transport and authentication
+
+Every request in both directions is an HTTPS `POST` with a JSON body, signed with HMAC-SHA256.
+
+| Header | Value |
+|---|---|
+| `Content-Type` | `application/json` |
+| `X-OC-Key-Id` | `v1` |
+| `X-OC-Timestamp` | Unix seconds, 10 digits |
+| `X-OC-Nonce` | 16–64 chars from `[A-Za-z0-9_-]`, random, used only once |
+| `X-OC-Signature` | lowercase hex HMAC-SHA256 (64 chars) |
+
+The canonical string is the following lines joined with `\n` (no trailing newline):
+
+```
+<audience>
+<HTTP METHOD, uppercase>
+<URL path only, no query string>
+<X-OC-Timestamp>
+<X-OC-Nonce>
+<lowercase hex SHA-256 of the exact raw body bytes>
+```
+
+| Direction | Audience string |
+|---|---|
+| HR → SaaS | `oneclick-hr->oneclick-saas` |
+| SaaS → HR | `oneclick-saas->oneclick-hr` |
+
+Because the audience is part of the signed string, a signature made for one direction cannot be replayed in the other.
+
+**Verification rules (the receiver must apply all of them):**
+
+- Reject the request if the timestamp is more than 300 s away from the receiver's clock.
+- Hash the raw body bytes *before* parsing the JSON.
+- Compare signatures in constant time.
+- Store each nonce for at least 10 minutes and reject any nonce seen before.
+- Body size limit: 64 KiB.
+
+**Shared secret:** one random value of at least 32 characters. It is stored as `HR_INTEGRATION_SECRET` on both Workers using `cf`/`wrangler secret put`. It must never be committed or logged.
+
+**Key rotation:**
+1. Set the new value as `HR_INTEGRATION_SECRET` and move the old one to `HR_INTEGRATION_SECRET_PREVIOUS` on the verifying side. Verifiers accept either value.
+2. Switch the senders to the new value.
+3. Delete `HR_INTEGRATION_SECRET_PREVIOUS`.
+
+### Reference signer (JavaScript, Workers runtime)
+
+```js
+const enc = new TextEncoder();
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+async function signedPost(url, payload, secret, audience = "oneclick-hr->oneclick-saas") {
+  const body = enc.encode(JSON.stringify(payload));
+  const ts = String(Math.floor(Date.now() / 1000));
+  const nonce = crypto.randomUUID().replaceAll("-", "");
+  const bodyHash = hex(await crypto.subtle.digest("SHA-256", body));
+  const msg = [audience, "POST", new URL(url).pathname, ts, nonce, bodyHash].join("\n");
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = hex(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
+  return fetch(url, { method: "POST", body, headers: {
+    "Content-Type": "application/json", "X-OC-Key-Id": "v1", "X-OC-Timestamp": ts, "X-OC-Nonce": nonce, "X-OC-Signature": sig } });
+}
+```
+
+### Error responses from SaaS
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 401 | `SIGNATURE_INVALID`, `SIGNATURE_EXPIRED`, `REPLAYED` | Authentication failed. Do not retry with the same nonce. |
+| 503 | `INTEGRATION_DISABLED`, `INTEGRATION_UNCONFIGURED` | The release flag is off or the secret is missing. |
+| 400 | `INVALID_INPUT`, `INVALID_JSON` | The payload is wrong. Fix it; do not retry as-is. |
+| 413 | `BODY_TOO_LARGE` | The body is over 64 KiB. |
+| 404 | (endpoint specific) | The client, invitation or logo was not found. |
+
+ (3–32 characters, upper case).
+- A code is unique across all clients **and** across every code a client has used before.
+- A code **can be changed**. The change is pushed to HR as an ordinary `entitlements.updated` event with a higher `revision`. The snapshot's `client.company_code` is the new code, and `client.previous_codes` lists the codes that client used before.
+- Every endpoint that accepts `company_code` also accepts a previous code of the same client and resolves to that client. This keeps sign-in working while HR catches up.
+- **HR must key its stored snapshot on `client.id` (the stable UUID), not on the code.** When a snapshot arrives with a different `company_code` for a known `client.id`, HR updates its stored code. A retired code is never reassigned to another client.
+
 ## 3. Endpoints SaaS exposes (HR → SaaS)
 
 Base URL: `https://saas.oneclicksolution.online`. All endpoints are `POST`.
@@ -137,6 +229,8 @@ Request: `{ "token": "...", "email": "admin@client.example", "hr_user_ref": "<HR
 
 Each token is single-use. A client cannot be activated in the Control Center until at least one `client_admin` invitation has been redeemed.
 
+**Invitation delivery (v1.1).** When email delivery is switched on, SaaS emails the invite link directly to the administrator. The email carries the company name, company code, a single-use activation link (`HR_INVITE_URL#token=…`) and the expiry. If the invitation is re-sent, a new token is issued and the previous one stops working. Nothing changes for HR: the link and token format are the same, `inspect` and `redeem` are unchanged, and **HR must still verify the email with an OTP before calling redeem.**
+
 ### 3.5 `/api/hr/v1/branding/logo`: fetch the company logo
 
 Request: `{ "company_code": "AT-X7GY" }`
@@ -182,7 +276,7 @@ At present the only event is `entitlements.updated`. It is sent after every chan
   "schema": "oneclick.entitlements.v1",
   "issued_at": "2026-12-05T08:00:00.000Z",
   "revision": 9,
-  "client": { "id": "uuid", "company_code": "AT-X7GY", "legal_name": "…", "display_name": "…", "lifecycle": "active" },
+  "client": { "id": "uuid", "company_code": "AT-X7GY", "previous_codes": ["AT-OLD1"], "legal_name": "…", "display_name": "…", "lifecycle": "active" },
   "access": { "allowed": true, "status": "active", "reason": null,
               "valid_until": "2027-12-05T…Z", "grace_until": "2027-12-12T…Z" },
   "plan": { "code": "STANDARD", "name": "Standard", "kind": "standard", "version": 2, "version_id": "uuid" },
@@ -199,6 +293,8 @@ At present the only event is `entitlements.updated`. It is sent after every chan
 | Field | Rule for HR |
 |---|---|
 | `revision` | Increases monotonically per client. Store it and never apply a lower one. |
+| `client.id` | The stable key. Store snapshots by this value. |
+| `client.company_code` / `previous_codes` | The current code and the codes the client used before. On a change, update the stored code and keep accepting sign-ins with the old one until users have been told about the new one. |
 | `access.allowed` | If `false`, block sign-in for everyone except a read-only notice page. `features` is `[]` and `limits` are `0`. |
 | `access.status` | One of `active`, `trial`, `grace`, `expired`, `suspended`, `pending_activation`, `archived`, `none`, `cancelled`. In `grace`, show a renewal banner but keep access. |
 | `access.grace_until` | After this time, treat the client as expired even if no new snapshot has arrived. |
@@ -230,17 +326,17 @@ New features are created in the SaaS catalogue first. HR adds support for a key,
 
 ## 7. Mapping guidance for HR (HR-side, for the HR developer)
 
-- Store the latest verified snapshot per company, for example in `hr_client_companies` or a new `hr_saas_snapshots` table keyed by `company_code`, with `revision`, `issued_at` and the JSON.
+- Store the latest verified snapshot per company, for example in `hr_client_companies` or a new `hr_saas_snapshots` table keyed by `client.id` (with `company_code` as a unique, updatable column), plus `revision`, `issued_at` and the JSON.
 - Derive `csm_tenant_modules`, `csm_tenant_feature_switches` and limits from the snapshot. Do not edit them by hand. HR's existing CSM write APIs should become read-only, or be removed, once this integration is live. SaaS is then the single writer of commercial state.
 - Enforce limits at the point of write: employee creation and file upload.
 - Hold a per-client monotonic counter for the `usage.sequence`.
 
 ## 8. Test vectors
 
-The SaaS repository contains executable tests of this contract. They cover signatures, the timestamp window, nonce replay, the audience swap, ordered usage reports, invitation inspect and redeem (including email mismatch), the logo, reconciliation, and the outbox push and retry:
+The SaaS repository contains executable tests of this contract. They cover signatures, the timestamp window, nonce replay, the audience swap, ordered usage reports, invitation inspect and redeem (including email mismatch), the logo, reconciliation, the outbox push and retry, company code changes (old code still resolves, `previous_codes`, reserved codes) and emailed single-use invitations:
 
 ```
-npm test          # cloudflare/test/hr-integration.test.mjs and lifecycle.test.mjs
+npm test          # cloudflare/test/hr-integration.test.mjs, lifecycle.test.mjs and unified.test.mjs
 ```
 
 The tests generate a random synthetic secret on each run (`cloudflare/test/helpers.mjs`). For joint end-to-end testing, both teams set the same throwaway test secret in their local or staging environments. Never use the production secret for testing.
