@@ -1,0 +1,251 @@
+/* ONE CLICK SaaS Control Center — white & gold, responsive (desktop sidebar · tablet rail · mobile drawer). */
+:root {
+  --ink: #252521; --muted: #686962; --line: #e8e7e3; --line-strong: #d9d6cd; --bg: #faf9f6; --card: #fff;
+  --gold: #9a762b; --gold-dark: #76561b; --gold-btn: #826324; --gold-soft: #f9f4e9; --gold-line: #e7d8b5;
+  --ok: #1f7a4d; --ok-soft: #e9f6ef; --warn: #9a5b00; --warn-soft: #fff4e0; --bad: #b42318; --bad-soft: #fdecea;
+  --radius: 14px; --nav-w: 248px; --rail-w: 76px; --top-h: 64px;
+  --shadow: 0 1px 2px #28231c0a, 0 8px 28px #28231c08;
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); color-scheme: light;
+}
+* { box-sizing: border-box }
+body { margin: 0; min-width: 300px; background: var(--bg) }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: clamp(22px, 2.6vw, 30px); font-weight: 680; letter-spacing: -.035em; line-height: 1.2 }
+h2 { font-size: 16px; font-weight: 650; letter-spacing: -.015em }
+h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 6px 0 8px }
+a { color: var(--gold-dark) }
+small { color: var(--muted); font-size: 12px }
+code, .oc-mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92em }
+button, input, select, textarea { font: inherit; color: inherit }
+:focus-visible { outline: 2px solid #a18141; outline-offset: 2px; border-radius: 6px }
+.oc-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
+.oc-skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: #fff; padding: 8px 12px; border-radius: 8px }
+.oc-skip:focus { left: 8px }
+
+/* ---------------------------------------------------------------- brand */
+.oc-brand { display: flex; align-items: center; gap: 10px; font-weight: 760; letter-spacing: -.04em; font-size: 17px; line-height: 1.05 }
+.oc-brand b { color: var(--gold-dark); font-weight: 650 }
+.oc-brand small { display: block; font-size: 9px; letter-spacing: .16em; font-weight: 600; margin-top: 4px }
+
+/* ---------------------------------------------------------------- shell */
+.oc-shell { min-height: 100dvh; display: grid; grid-template-columns: var(--nav-w) 1fr; grid-template-rows: var(--top-h) 1fr; grid-template-areas: "top top" "nav main" }
+.oc-topbar { grid-area: top; position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 0 20px; height: var(--top-h); background: #fffffff2; backdrop-filter: blur(10px); border-bottom: 1px solid var(--line) }
+.oc-spacer { flex: 1 }
+.oc-menu { display: none }
+.oc-icon-btn { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 11px; background: #fff; cursor: pointer }
+.oc-user { display: flex; align-items: center; gap: 10px; padding: 5px 10px 5px 5px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; text-align: left }
+.oc-user:hover { border-color: var(--gold-line) }
+.oc-user-text { display: grid; line-height: 1.2 } .oc-user-text b { font-size: 13px } .oc-user-text small { text-transform: capitalize }
+.oc-avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--gold-btn); color: #fff; font-weight: 700; font-size: 13px; flex: none; text-transform: uppercase }
+
+.oc-nav { grid-area: nav; position: sticky; top: var(--top-h); height: calc(100dvh - var(--top-h)); overflow-y: auto; padding: 18px 12px; border-right: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; gap: 14px }
+.oc-nav-group { display: grid; gap: 2px }
+.oc-nav-label { font-size: 10.5px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: #9a998f; padding: 0 12px 4px }
+.oc-nav a, .oc-nav button { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 9px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 560; border: 0; background: none; cursor: pointer; width: 100%; text-align: left }
+.oc-nav a:hover, .oc-nav button:hover { background: var(--bg) }
+.oc-nav a.on { background: var(--gold-soft); color: var(--gold-dark); box-shadow: inset 3px 0 0 var(--gold) }
+.oc-nav-foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 2px }
+.oc-scrim { display: none }
+.oc-main { grid-area: main; min-width: 0; padding: 28px clamp(16px, 3vw, 40px) 64px; outline: none }
+
+/* Tablet: icon rail */
+@media (max-width: 1099px) {
+  .oc-shell { grid-template-columns: var(--rail-w) 1fr }
+  .oc-nav { padding: 14px 10px; align-items: stretch }
+  .oc-nav-label, .oc-nav a span, .oc-nav button span { display: none }
+  .oc-nav a, .oc-nav button { justify-content: center; padding: 10px 0 }
+  .oc-nav a.on { box-shadow: none }
+  .oc-nav-group { padding-bottom: 8px; border-bottom: 1px solid var(--line) }
+}
+/* Phone: drawer */
+@media (max-width: 759px) {
+  :root { --top-h: 58px }
+  .oc-shell { grid-template-columns: 1fr; grid-template-areas: "top" "main" }
+  .oc-menu { display: grid }
+  .oc-topbar { padding: 0 12px; gap: 10px }
+  .oc-brand small, .oc-user-text { display: none }
+  .oc-user { padding: 4px; border-radius: 50% }
+  .oc-nav { position: fixed; z-index: 40; top: var(--top-h); left: 0; bottom: 0; height: auto; width: min(300px, 86vw); transform: translateX(-105%); transition: transform .22s ease; box-shadow: 8px 0 32px #0000001a; padding: 16px 12px }
+  .oc-nav-label, .oc-nav a span, .oc-nav button span { display: inline }
+  .oc-nav a, .oc-nav button { justify-content: flex-start; padding: 10px 12px }
+  .oc-nav-group { border: 0 }
+  .drawer-open .oc-nav { transform: none }
+  .drawer-open .oc-scrim { display: block; position: fixed; inset: var(--top-h) 0 0; background: #1d1b1640; z-index: 35 }
+  .oc-main { padding: 18px 14px 56px }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: .01ms !important } }
+
+/* ---------------------------------------------------------------- page */
+.oc-page { display: grid; gap: 18px; max-width: 1320px; margin: 0 auto }
+.oc-page-head { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap }
+.oc-page-titles { flex: 1; min-width: 220px; display: grid; gap: 6px }
+.oc-sub { color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.oc-page-actions { display: flex; gap: 8px; flex-wrap: wrap }
+.oc-back { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; font-weight: 600; font-size: 13px }
+.oc-back:hover { border-color: var(--gold-line); background: var(--gold-soft) }
+.oc-code { background: var(--gold-soft); border: 1px solid var(--gold-line); color: var(--gold-dark); padding: 2px 8px; border-radius: 6px; font-weight: 650 }
+@media (max-width: 759px) { .oc-page-head { gap: 10px } .oc-page-actions { width: 100% } .oc-page-actions .oc-btn { flex: 1 } }
+
+/* ---------------------------------------------------------------- cards & layout */
+.oc-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); display: grid; gap: 14px; min-width: 0; align-content: start }
+.oc-card-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap }
+.oc-bento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+.oc-bento .span-2 { grid-column: span 2 } .oc-bento .span-3 { grid-column: 1 / -1 }
+.oc-split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start }
+.oc-sticky { position: sticky; top: calc(var(--top-h) + 16px) }
+@media (max-width: 1099px) { .oc-bento { grid-template-columns: repeat(2, minmax(0, 1fr)) } .oc-bento .span-2 { grid-column: 1 / -1 } }
+@media (max-width: 759px) { .oc-bento, .oc-split { grid-template-columns: 1fr } .oc-bento > * { grid-column: auto !important } .oc-sticky { position: static } .oc-card { padding: 16px } }
+.oc-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap } .oc-row.wrap { row-gap: 10px }
+.oc-stack { display: grid; gap: 10px; flex: 1; min-width: 220px }
+.oc-muted { color: var(--muted) } .oc-warn-text { color: var(--warn) }
+
+.oc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px }
+.oc-stats.compact { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px }
+@media (max-width: 1099px) { .oc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.oc-stat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 4px; box-shadow: var(--shadow) }
+.oc-stats.compact .oc-stat { box-shadow: none; background: var(--bg); padding: 12px 14px }
+.oc-stat > span { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em }
+.oc-stat strong { font-size: clamp(18px, 2vw, 24px); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
+.oc-stats.compact .oc-stat strong { font-size: 15px; letter-spacing: -.01em }
+.oc-stat.tone-gold { border-color: var(--gold-line); background: linear-gradient(160deg, #fff 40%, var(--gold-soft)) }
+.oc-stat.tone-warn strong { color: var(--warn) } .oc-stat.tone-bad strong { color: var(--bad) } .oc-stat.tone-ok strong { color: var(--ok) }
+
+/* ---------------------------------------------------------------- badges, meters, notices */
+.oc-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; text-transform: capitalize; white-space: nowrap; border: 1px solid transparent; margin-right: 4px }
+.oc-badge.tone-ok { background: var(--ok-soft); color: var(--ok) } .oc-badge.tone-gold { background: var(--gold-soft); color: var(--gold-dark); border-color: var(--gold-line) }
+.oc-badge.tone-warn { background: var(--warn-soft); color: var(--warn) } .oc-badge.tone-bad { background: var(--bad-soft); color: var(--bad) }
+.oc-badge.tone-muted { background: #f1f0ec; color: var(--muted) }
+.oc-meter { display: grid; gap: 5px; min-width: 120px }
+.oc-meter-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }
+.oc-meter-bar { height: 7px; background: #efeee9; border-radius: 99px; overflow: hidden }
+.oc-meter-bar i { display: block; height: 100%; background: linear-gradient(90deg, #b8913f, var(--gold-btn)); border-radius: inherit; transition: width .3s }
+.oc-meter-bar.warn i { background: #d48b1c } .oc-meter-bar.bad i { background: var(--bad) }
+.oc-notice { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 14px }
+.oc-notice.tone-bad { background: var(--bad-soft); border-color: #f5c6c0; color: var(--bad) }
+.oc-notice.tone-warn { background: var(--warn-soft); border-color: #f3d9a8; color: #6e4300 }
+.oc-notice.tone-ok { background: var(--ok-soft); border-color: #bfe3cf; color: var(--ok) }
+.oc-loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 32px; justify-content: center }
+.oc-spinner { width: 18px; height: 18px; border: 2px solid var(--gold-line); border-top-color: var(--gold); border-radius: 50%; animation: oc-spin .8s linear infinite; display: inline-block }
+.oc-spinner.sm { width: 14px; height: 14px; border-color: #ffffff66; border-top-color: #fff }
+@keyframes oc-spin { to { transform: rotate(360deg) } }
+.oc-empty { display: grid; justify-items: center; gap: 6px; padding: 28px 12px; text-align: center; color: var(--muted) }
+.oc-empty .oc-icon { color: var(--gold); width: 26px; height: 26px }
+.oc-empty strong { color: var(--ink) }
+
+/* ---------------------------------------------------------------- buttons & forms */
+.oc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: #fff; font-weight: 620; font-size: 14px; cursor: pointer; transition: background .14s, border-color .14s, box-shadow .14s; white-space: nowrap }
+.oc-btn:hover:not(:disabled) { border-color: #c7b285; background: #fdfcf9 }
+.oc-btn:disabled { opacity: .5; cursor: not-allowed }
+.oc-btn.primary { background: var(--gold-btn); border-color: var(--gold-btn); color: #fff; box-shadow: 0 1px 0 #ffffff33 inset, 0 2px 8px #82632433 }
+.oc-btn.primary:hover:not(:disabled) { background: #6f531d; border-color: #6f531d }
+.oc-btn.danger { color: var(--bad); border-color: #efc2bd } .oc-btn.danger:hover:not(:disabled) { background: var(--bad-soft) }
+.oc-btn.ghost { border-color: transparent; background: transparent; color: var(--gold-dark) } .oc-btn.ghost:hover:not(:disabled) { background: var(--gold-soft) }
+.oc-btn.block { width: 100% }
+.oc-link { border: 0; background: none; color: var(--gold-dark); font-weight: 620; cursor: pointer; padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--gold-line) }
+.oc-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--gold-line); background: var(--gold-soft); border-radius: 12px; font-size: 13px; font-weight: 600 }
+.oc-inline-error { color: var(--bad); font-size: 12px; flex-basis: 100% }
+.oc-form { display: grid; gap: 16px }
+.oc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px }
+.oc-grid > .wide, .oc-grid > .oc-notice, .oc-grid > .oc-check, .oc-grid > .oc-fieldset { grid-column: 1 / -1 }
+@media (max-width: 759px) { .oc-grid { grid-template-columns: 1fr } }
+.oc-field { display: grid; gap: 6px; font-size: 13px; font-weight: 620; min-width: 0 }
+.oc-field small { font-weight: 450 }
+input, select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #deddd8; border-radius: 10px; background: #fff }
+input:focus, select:focus, textarea:focus { border-color: #b8913f; box-shadow: 0 0 0 3px #b8913f22; outline: none }
+input:disabled, select:disabled, textarea:disabled { background: var(--bg); color: var(--muted) }
+input:user-invalid, select:user-invalid { border-color: #e3a29b }
+input[type=color] { padding: 4px; height: 44px; cursor: pointer }
+input[type=checkbox] { width: 18px; height: 18px; min-height: 0; accent-color: var(--gold-btn); flex: none; margin: 0 }
+input[type=file] { padding: 8px }
+textarea { resize: vertical }
+.oc-check { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 520; cursor: pointer; min-height: 32px }
+.oc-inline-field { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600 } .oc-inline-field input { width: 96px; min-height: 38px }
+.oc-form-foot { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 16px }
+@media (max-width: 759px) { .oc-form-foot .oc-btn { flex: 1 } }
+.oc-fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 }
+.oc-fieldset legend { padding: 0 6px; font-size: 13px; font-weight: 650 }
+.oc-feature-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px }
+.oc-feature-pick small { display: block }
+
+/* ---------------------------------------------------------------- tables → cards on phones */
+.oc-table-wrap { overflow-x: auto; margin: 0 -4px }
+.oc-table { width: 100%; border-collapse: collapse; font-size: 14px }
+.oc-table th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 650; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap }
+.oc-table td { padding: 12px 10px; border-bottom: 1px solid #f0efeb; vertical-align: middle }
+.oc-table td small { display: block }
+.oc-table tr:last-child td { border-bottom: 0 }
+.oc-table tr.clickable { cursor: pointer } .oc-table tr.clickable:hover td { background: #fdfcf8 }
+@media (max-width: 759px) {
+  .oc-table thead { display: none }
+  .oc-table, .oc-table tbody, .oc-table tr, .oc-table td { display: block; width: 100% }
+  .oc-table tr { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; margin-bottom: 10px; background: #fff }
+  .oc-table td { border: 0; padding: 7px 0; display: grid; grid-template-columns: 38% 1fr; gap: 10px; align-items: center }
+  .oc-table td::before { content: attr(data-label); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 650 }
+  .oc-table td[data-label=""] { grid-template-columns: 1fr } .oc-table td[data-label=""]::before { display: none }
+  .oc-table td.hide-sm { display: none }
+}
+.oc-client-cell { display: flex; align-items: center; gap: 10px }
+
+/* ---------------------------------------------------------------- toolbar, tabs, chips */
+.oc-toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center }
+.oc-toolbar > select { width: auto }
+.oc-search { flex: 1; min-width: 240px; display: flex; align-items: center; gap: 8px; border: 1px solid #deddd8; border-radius: 12px; background: #fff; padding: 0 12px }
+.oc-search input { border: 0; box-shadow: none !important; padding-left: 0 }
+.oc-search .oc-icon { color: var(--muted) }
+.oc-chips { display: flex; gap: 6px; flex-wrap: wrap }
+.oc-chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 36px }
+.oc-chips button.on { background: var(--ink); color: #fff; border-color: var(--ink) }
+.oc-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; margin: 0 -2px }
+.oc-tabs::-webkit-scrollbar { display: none }
+.oc-tabs button { border: 0; background: none; padding: 11px 14px; font-weight: 620; font-size: 14px; color: var(--muted); cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; min-height: 44px }
+.oc-tabs button.on { color: var(--gold-dark); border-bottom-color: var(--gold) }
+
+/* ---------------------------------------------------------------- lists & specials */
+.oc-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px }
+.oc-list li { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid #f0efeb }
+.oc-list li:last-child { border: 0 }
+.oc-timeline { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px }
+.oc-timeline li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted) }
+.oc-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 14px }
+.oc-dl dt { color: var(--muted) } .oc-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere }
+.oc-dl.price dd { text-align: right; font-variant-numeric: tabular-nums }
+.oc-dl .total { font-weight: 750; font-size: 16px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink) }
+.oc-steps { list-style: none; margin: 0; padding: 14px; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; border: 1px dashed var(--gold-line); background: var(--gold-soft); border-radius: var(--radius) }
+.oc-steps li { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px }
+.oc-steps .n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 1px solid var(--gold-line); font-size: 12px }
+.oc-steps .done .n { background: var(--ok); border-color: var(--ok); color: #fff }
+.oc-steps .pending .n { background: #fff4e0; border-color: #f3d9a8 }
+.oc-feature-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px }
+@media (max-width: 759px) { .oc-feature-groups { grid-template-columns: 1fr } }
+.oc-features { list-style: none; margin: 0; padding: 0; display: grid }
+.oc-features li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0efeb }
+.oc-features li:last-child { border: 0 }
+.oc-features li > div:first-child { display: grid } .oc-features li:not(.on) strong { color: var(--muted); font-weight: 560 }
+.oc-plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px }
+.oc-plan.tier-3 { border-color: var(--gold-line); background: linear-gradient(180deg, var(--gold-soft), #fff 140px) }
+.oc-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px } .oc-price strong { font-size: 28px; letter-spacing: -.04em } .oc-price small { flex-basis: 100% }
+.oc-onetime { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--gold-line); background: var(--gold-soft); border-radius: 12px }
+.oc-onetime code { display: block; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; user-select: all }
+.oc-snapshot, .oc-details { font-size: 13px } .oc-snapshot summary, .oc-details summary { cursor: pointer; color: var(--gold-dark); font-weight: 600 }
+.oc-snapshot pre, .oc-details pre { max-height: 360px; overflow: auto; background: #1d1c19; color: #f2efe6; padding: 14px; border-radius: 10px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere }
+.oc-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px }
+.oc-checks li::before { content: "✕"; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 10px; border-radius: 50%; background: var(--bad-soft); color: var(--bad); font-size: 12px; font-weight: 800 }
+.oc-checks li.ok::before { content: "✓"; background: var(--ok-soft); color: var(--ok) }
+.oc-logo-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start }
+.oc-logo-box { width: 140px; height: 140px; border: 1px dashed var(--line-strong); border-radius: 14px; display: grid; place-items: center; background: repeating-conic-gradient(#f4f3ef 0 25%, #fff 0 50%) 0 0/16px 16px; overflow: hidden }
+.oc-logo-box img { max-width: 100%; max-height: 100%; object-fit: contain }
+.oc-brand-preview { border: 1px solid var(--line); border-top: 4px solid; border-radius: 12px; overflow: hidden }
+.oc-brand-preview .bar { display: flex; align-items: center; gap: 10px; padding: 12px; color: #fff }
+.oc-brand-preview .bar img { width: 32px; height: 32px; object-fit: contain; background: #fff; border-radius: 8px; padding: 2px }
+.oc-brand-preview .body { padding: 14px; display: grid; gap: 8px } .oc-brand-preview .body span { height: 10px; border-radius: 6px; background: #efeee9 } .oc-brand-preview .body span:first-child { width: 40% }
+
+/* ---------------------------------------------------------------- auth */
+.oc-auth { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px 16px; background: radial-gradient(1200px 500px at 50% -10%, var(--gold-soft), transparent), var(--bg) }
+.oc-auth-card { width: min(440px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: clamp(22px, 5vw, 38px); box-shadow: 0 16px 56px #28231c12; display: grid; gap: 14px }
+.oc-auth-card .oc-brand { margin-bottom: 14px }
+.oc-auth-card > p { color: var(--muted) }
+.oc-auth-card .oc-grid { grid-template-columns: 1fr }
+.oc-auth-foot { font-size: 12px; color: var(--muted); text-align: center; max-width: 440px }
+.oc-qr { display: grid; justify-items: center; gap: 10px; padding: 12px; background: var(--bg); border-radius: 14px }
+.oc-qr img { border-radius: 10px; border: 1px solid var(--line); background: #fff }
+.oc-qr code { display: block; margin-top: 8px; font-size: 15px; letter-spacing: .08em; text-align: center; user-select: all }

@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --no-warnings --test \"cloudflare/**/*.test.mjs\""
+    "test": "node --no-warnings --test \"cloudflare/**/*.test.mjs\"",
+    "control:local": "npm run build && node --no-warnings scripts/local-control-server.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
