@@ -122,8 +122,7 @@ function RowActions({ m, row, actions, canEdit, onDone }: { m: Module; row: any;
     {canEdit && <Btn kind="ghost" onClick={() => go(`/legacy/${m.key}/${row.id}/edit`)}>Edit</Btn>}
     {visible.map((a) => INLINE[a.key]
       ? <ConfirmButton key={a.key} label={a.label} confirm={INLINE[a.key]} kind={a.key === "generate_invoice" ? "default" : "danger"} onConfirm={async () => { await api("POST", `/legacy/${m.key}/${row.id}/${a.key}`, {}); onDone() }} />
-      : a.key === "download" ? <DownloadButton key={a.key} id={row.id} filename={row.filename} />
-        : <Btn key={a.key} kind="ghost" onClick={() => go(`/legacy/${m.key}/${row.id}/${a.key}`)}>{a.label}</Btn>)}
+      : <Btn key={a.key} kind="ghost" onClick={() => go(`/legacy/${m.key}/${row.id}/${a.key}`)}>{a.label}</Btn>)}
   </div>
 }
 /** Mirrors the legacy app's button visibility so staff are not offered actions the database would refuse. */
@@ -134,27 +133,8 @@ function applies(mod: string, action: string, r: any) {
     if (action === "confirm_received" || action === "cancel_payment") return open
   }
   if (mod === "license_clients" && action === "revoke") return r.enabled !== false
-  if (mod === "documents" && action === "download") return r.status === "uploaded"
   if (mod === "subscription_terms" && action === "generate_invoice") return r.term_state !== "invoiced"
   return true
-}
-
-function DownloadButton({ id, filename }: { id: string; filename?: string }) {
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  return <>
-    <Btn kind="ghost" busy={busy} onClick={async () => {
-      setBusy(true); setErr(null)
-      try {
-        const res = await fetch(`/api/v1/legacy/documents/${id}/download`, { headers: { "X-OC-Control": "1" }, credentials: "same-origin", cache: "no-store" })
-        if (!res.ok) { const j = await res.json().catch(() => null); throw new Error(j?.error?.message ?? "Download failed.") }
-        const url = URL.createObjectURL(await res.blob())
-        const a = document.createElement("a"); a.href = url; a.download = filename || "document"; a.click()
-        setTimeout(() => URL.revokeObjectURL(url), 10000)
-      } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-    }}>Download</Btn>
-    {err && <em className="oc-inline-error">{err}</em>}
-  </>
 }
 
 // ---------------------------------------------------------------- create / edit (declared fields only)
@@ -217,7 +197,6 @@ function ActionBody({ m, id, action }: { m: Module; id?: string; action: string 
     case "billing_drafts.print": case "invoices.print": case "invoice_payments.receipt": return <PrintView mod={m.key} id={id!} action={action} />
     case "companies.ledger": return <Ledger id={id!} />
     case "license_clients.create_key": return <CreateKey />
-    case "documents.upload": return <UploadDocument />
   }
   return <Notice tone="bad">Unknown action.</Notice>
 }
@@ -307,28 +286,6 @@ function CreateKey() {
       }}>
         <Field label="Product"><select name="product_id" required>{products.data!.filter((p) => p.active !== false).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
         <Field label="Label"><input name="label" maxLength={100} required placeholder="e.g. HR production" /></Field>
-      </Form>
-    </Card>
-  )
-}
-
-function UploadDocument() {
-  const companies = useLoad(() => listRows("companies"))
-  if (companies.loading) return <Loading />
-  if (companies.error) return <ErrorBox error={companies.error} />
-  return (
-    <Card>
-      <Form submit="Upload" onSubmit={async (fd) => {
-        const file = fd.get("file") as File | null
-        if (!file || !file.size) throw new Error("Choose a file.")
-        if (file.size > 10 * 1024 * 1024) throw new Error("Files must be 10 MB or smaller.")
-        const qs = new URLSearchParams({ company_id: String(fd.get("company_id")), category: String(fd.get("category")), filename: file.name })
-        await api("PUT", `/legacy/documents/upload?${qs}`, undefined, { bytes: file, type: file.type })
-        go("/legacy/documents")
-      }}>
-        <Field label="Company"><select name="company_id" required>{companies.data!.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</select></Field>
-        <Field label="Category"><select name="category">{["agreement", "registration", "tax", "other"].map((o) => <option key={o} value={o}>{titleCase(o)}</option>)}</select></Field>
-        <Field label="File" wide hint="PDF, PNG or JPEG, up to 10 MB"><input type="file" name="file" accept="application/pdf,image/png,image/jpeg" required /></Field>
       </Form>
     </Card>
   )

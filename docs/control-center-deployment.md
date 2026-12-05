@@ -7,7 +7,7 @@ The Control Center lives at `https://saas.oneclicksolution.online/control/`, wit
 ## 1. Prerequisites
 
 - **Node.js ≥ 22.18.** The `cf` CLI cannot load `cloudflare.config.ts` on 22.14.
-- `npm ci && npm test && npm run build` must pass. There are 56 tests, all run on synthetic data.
+- `npm ci && npm test && npm run build` must pass. There are 61 tests, all run on synthetic data.
 
 ## 2. Local verification (no Cloudflare access)
 
@@ -51,6 +51,7 @@ npx wrangler secret put HR_INTEGRATION_SECRET
 | `EMAIL_FROM` | `ONE CLICK HR <invites@oneclicksolution.online>` | Sender. The domain must be verified in Resend (SPF/DKIM DNS records). |
 | `EMAIL_REPLY_TO` | optional support address | Reply-To header. |
 | `PAYMENT_GATEWAY` | unset | **No live gateway is selected.** The only built-in adapter is `test`, which works only with `CONTROL_ORIGIN_OVERRIDE` (local). A real gateway needs an owner decision and a new adapter. |
+| `COMPANY_DOCUMENTS_QUOTA_MB` | optional, default `500` | Per-company storage quota for Company documents, in MB. Archived documents still count because their files are retained. Uploads beyond it return 413 `QUOTA_EXCEEDED`. |
 | `LEGACY_BRIDGE_ENABLED` | `"true"` | Serves the legacy-only modules (invoices & billing, support, platform) inside the Control Center. |
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_BRIDGE_EMAIL` | legacy project URL, publishable key, bridge account email | Bridge connection. No service-role key is ever used. |
 
@@ -72,6 +73,8 @@ Then apply `cloudflare/migrations/0003_unified_platform.sql` the same way. It ad
 
 Then apply `cloudflare/migrations/0004_support_tickets.sql`. It creates `saas_tickets` for the Support tickets module, which now runs on D1 instead of Supabase. It is additive and idempotent, and tickets can never be deleted (a trigger blocks it, as in the legacy module).
 
+Then apply `cloudflare/migrations/0005_company_documents.sql`. It creates `saas_documents` for the Company documents module, which now runs on D1 (metadata) and the R2 bucket `oneclick-saas-files` (files, under `company-documents/<client_id>/<document_id>`) instead of Supabase. It is additive and idempotent. Triggers block deletes, keep each document's company, file and R2 key fixed, and allow only the legacy status flow (pending → uploaded → archived). The Worker needs the existing `FILES` R2 binding.
+
 Take a backup first (`wrangler d1 export oneclick-saas-db --remote --output backup.sql`), and run the statements against a preview or staging database before production. (A read-only check on 2026-12-05 showed neither migration has been applied remotely yet.)
 
 ### 5a. One-time import of legacy companies (owner approval required)
@@ -86,6 +89,7 @@ node scripts/import-legacy.mjs --from export.json --plan-map plan-map.json --out
 - Subscriptions are imported only through an explicit `plan-map.json` (legacy plan → Control Center plan version). That map is a commercial decision; nothing is guessed.
 - Legacy staff accounts cannot be migrated (passwords and MFA); the report lists them for re-invitation from **Staff & roles**.
 - **Support tickets:** after the company import, run `node scripts/import-legacy-tickets.mjs --from export.json --out legacy-tickets.sql` (or `--fetch`). It keeps each ticket's id, dates, priority and status, skips tickets whose company was not imported, and dry-runs both imports together. Until it is applied, legacy tickets stay readable in Supabase but no longer appear in the Control Center.
+- **Company documents:** after the company import, run `node scripts/import-legacy-documents.mjs --from export.json --files <downloaded-files-dir>` (or `--fetch`, which only reads from Supabase). It writes to a new, empty `legacy-documents-staging/` folder (git-ignored): `documents.sql`, `r2-upload.sh`, `report.json` and the checked files. It never writes to D1, R2 or Supabase. Each file's size and real type are checked against its record and a SHA-256 is computed. Pending uploads, missing or mismatched files and documents of companies that were not imported are skipped and listed in the report. Archived records without a file are kept as metadata only. Companies over the quota are flagged. Apply in this order, after approval: run `r2-upload.sh` (uploads the files to `oneclick-saas-files` with `wrangler r2 object put --remote`), then `wrangler d1 execute … --remote --file legacy-documents-staging/documents.sql`, then compare counts with the report and test a few downloads. Delete the staging folder afterwards; it holds company files. Legacy documents stay untouched in Supabase.
 - Review the SQL and report, then apply them to production with `wrangler d1 execute … --remote --file legacy-import.sql` only after approval.
 
 ### 5b. Legacy modules bridge
@@ -143,3 +147,4 @@ Set `CONTROL_ENABLED`, `HR_INTEGRATION_ENABLED`, `UNIFIED_LOGIN`, `LEGACY_BRIDGE
 - The audit log is append-only (triggers block UPDATE and DELETE), and so are payments.
 - Online payments: card and bank details are entered only on the gateway's hosted page and never reach ONE CLICK. Webhooks are signature-verified. Duplicate events, second charges and amount mismatches are never booked twice; they go to review.
 - The CSP on `/control/` blocks inline script and style. Logos are served from R2 under a sandboxed CSP.
+- Company documents are never public. The Worker streams each download only after checking the staff member's permissions (`documents.view`; GST, Udyam, PAN, tax and registration documents need `documents.sensitive`, which only Super Admins have, as in the legacy RLS policy). Responses are attachments with `nosniff`, a sandboxed CSP and `no-store`, and every upload, archive and download is audited.

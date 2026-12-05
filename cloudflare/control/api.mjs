@@ -9,6 +9,7 @@ import { dispatchEmails } from "./mailer.mjs";
 import { createPayments } from "./payments.mjs";
 import { catalogue as legacyCatalogue, createBridge } from "./legacy-bridge.mjs";
 import { createTickets } from "./tickets.mjs";
+import { createDocuments, MAX_DOCUMENT_BYTES } from "./documents.mjs";
 
 export const PROD_ORIGIN = "https://saas.oneclicksolution.online";
 
@@ -32,6 +33,7 @@ const DB_ERRORS = [
   [/SAAS_COMPANY_CODE_RESERVED/, 409, "CODE_RESERVED", "That company code was used by another client and stays reserved."],
   [/UNIQUE constraint failed: saas_payment_requests\.subscription_id|saas_payment_request_open/, 409, "PAYMENT_REQUEST_OPEN", "An online payment request is already open for this term. Cancel it first."],
   [/SAAS_INVALID_PAYMENT_REQUEST_STATE/, 409, "INVALID_STATE", "That payment request can no longer be changed."],
+  [/SAAS_INVALID_DOCUMENT_STATE/, 409, "INVALID_STATE", "That document can no longer be changed."],
   [/FOREIGN KEY constraint failed/, 400, "INVALID_REFERENCE", "A referenced record does not exist."],
   [/(SAAS_[A-Z_]+)/, 409, null, "The change was rejected by a data integrity rule."],
 ];
@@ -151,14 +153,19 @@ export async function handleControl(request, env, ctx) {
       if (id && !b && method === "GET") { need("tickets.view"); return ok(await tk.get(id)); }
       if (id && !b && method === "PATCH") { need("tickets.manage"); return ok(await tk.update(id, await body())); }
     }
+    if (a === "documents") {
+      const dk = createDocuments({ db, env, admin: session.admin, ipHash, can: has });
+      const mime = () => (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+      if (!id && method === "GET") { need("documents.view"); return ok(await dk.list(url.searchParams)); }
+      if (id === "quota" && !b && method === "GET") { need("documents.view"); return ok(await dk.quota(url.searchParams.get("client_id"))); }
+      if (id === "upload" && !b && method === "PUT") { need("documents.manage"); return ok(await dk.upload(url.searchParams, await readBody(request, MAX_DOCUMENT_BYTES), mime()), 201); }
+      if (id && b === "upload" && method === "PUT") { need("documents.manage"); return ok(await dk.retry(id, url.searchParams, await readBody(request, MAX_DOCUMENT_BYTES), mime())); }
+      if (id && b === "archive" && method === "POST") { need("documents.manage"); return ok(await dk.archive(id)); }
+      if (id && b === "download" && method === "GET") { need("documents.view"); return await dk.download(id); }
+    }
     if (a === "legacy") {
       const bridge = createBridge({ db, env, admin: session.admin, ipHash: ipHash, can: has });
       if (!id && method === "GET") return ok(legacyCatalogue(env, has));
-      if (id === "documents" && b === "upload" && !key && method === "PUT") {
-        const bytes = await readBody(request, 10 * 1024 * 1024);
-        return ok(await bridge.uploadDocument(url.searchParams, bytes, (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase()), 201);
-      }
-      if (id === "documents" && b && key === "download" && method === "GET") return await bridge.downloadDocument(b);
       if (id && !b && method === "GET") return ok(await bridge.list(id, url.searchParams));
       if (id && !b && method === "POST") return ok(await bridge.create(id, await body()), 201);
       if (id && b && !key && method === "PATCH") return ok(await bridge.update(id, b, await body()));

@@ -238,8 +238,8 @@ test("legacy modules are served through the authenticated server-side bridge wit
   const { b: owner } = await bootstrapSuperAdmin(env);
   const cat = data(await owner.get("/api/v1/legacy"));
   assert.equal(cat.configured, true);
-  assert.ok(["billing_drafts", "documents", "products", "companies"].every((k) => cat.modules.some((m) => m.key === k)));
-  assert.ok(!cat.modules.some((m) => m.key === "tickets"), "tickets now live in D1, not the bridge");
+  assert.ok(["billing_drafts", "products", "companies"].every((k) => cat.modules.some((m) => m.key === k)));
+  assert.ok(!cat.modules.some((m) => m.key === "tickets" || m.key === "documents"), "tickets and documents now live in D1/R2, not the bridge");
   const drafts = data(await owner.get("/api/v1/legacy/billing_drafts"));
   assert.equal(drafts.rows[0].document_no, "PF-0001");
   data(await owner.get("/api/v1/legacy/companies"));
@@ -269,13 +269,9 @@ test("legacy modules are served through the authenticated server-side bridge wit
   assert.equal(pr.code, "HR2");
   assert.equal((await owner.post("/api/v1/legacy/products", { code: "!", name: "x", active: true })).status, 400);
   assert.equal((await owner.get("/api/v1/legacy/tickets")).status, 404);
-  // Document upload and download.
-  const doc = data(await owner.req("PUT", "/api/v1/legacy/documents/upload?company_id=22222222-2222-4222-8222-222222222222&category=tax&filename=gst.pdf", enc.encode("%PDF-1.4 synthetic"), { "Content-Type": "application/pdf" }));
-  assert.equal(doc.status, "uploaded");
-  assert.equal(sbx.uploads.length, 1);
-  const dl = await owner.get(`/api/v1/legacy/documents/${doc.id}/download`);
-  assert.equal(dl.status, 200);
-  assert.match(dl.headers.get("Content-Disposition"), /attachment/);
+  assert.equal((await owner.get("/api/v1/legacy/documents")).status, 404);
+  assert.equal((await owner.req("PUT", "/api/v1/legacy/documents/upload?company_id=22222222-2222-4222-8222-222222222222&category=tax&filename=gst.pdf", enc.encode("%PDF-1.4 synthetic"), { "Content-Type": "application/pdf" })).status, 404);
+  assert.equal(sbx.uploads.length, 0, "no file reaches Supabase storage any more");
 
   // Roles: CSM sees support and billing (read) but cannot issue billing documents or keys.
   const csm = await staff(env, owner, "csm", "csm@bridge.synthetic.test");
@@ -283,9 +279,9 @@ test("legacy modules are served through the authenticated server-side bridge wit
   assert.ok(!ccat.modules.some((m) => m.key === "products" && m.can_manage));
   assert.equal((await csm.post("/api/v1/legacy/billing_drafts/_/create_draft", {})).status, 403);
   assert.equal((await csm.post("/api/v1/legacy/license_clients/_/create_key", {})).status, 403);
-  assert.equal((await csm.get("/api/v1/legacy/documents")).status, 200);
+  assert.equal((await csm.get("/api/v1/legacy/billing_drafts")).status, 200);
   const audit = data(await owner.get("/api/v1/audit?action=legacy."));
-  assert.ok(audit.items.some((a) => a.action === "legacy.billing_drafts.create_draft") && audit.items.some((a) => a.action === "legacy.documents.upload"));
+  assert.ok(audit.items.some((a) => a.action === "legacy.billing_drafts.create_draft"));
 });
 
 test("bridge is fail-closed when not configured", async () => {

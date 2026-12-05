@@ -76,6 +76,10 @@ async function seed() {
   await o("POST", "/api/v1/admins", { email: "csm@synthetic.test", display_name: "Synthetic CSM", role: "csm" });
   await o("POST", "/api/v1/tickets", { client_id: a.id, subject: "Payslip PDF shows old logo", details: "Synthetic ticket", priority: "normal", status: "open" });
   await o("POST", "/api/v1/tickets", { client_id: b.id, subject: "Attendance sync delayed", priority: "urgent", status: "in_progress" });
+  const doc = (c, category, filename, text) => owner.req("PUT", `/api/v1/documents/upload?${new URLSearchParams({ client_id: c.id, category, filename })}`, new TextEncoder().encode("%PDF-1.4\n" + text), { "Content-Type": "application/pdf" });
+  await doc(a, "agreement", "Aurora master agreement.pdf", "Synthetic agreement");
+  await doc(a, "tax", "Aurora GST certificate.pdf", "Synthetic tax document");
+  await doc(b, "other", "Banyan onboarding checklist.pdf", "Synthetic checklist");
   return secret;
 }
 

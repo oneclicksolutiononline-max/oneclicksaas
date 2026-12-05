@@ -16,8 +16,6 @@ import { fail } from "./http.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAY_METHODS = ["bank_transfer", "upi", "card", "cash", "other"];
-const MAX_DOC = 10 * 1024 * 1024;
-const DOC_TYPES = ["application/pdf", "image/png", "image/jpeg"];
 
 // ---------------------------------------------------------------- module registry (shared with the UI)
 const f = (name, label, type = "text", o = {}) => ({ name, label, type, ...o });
@@ -39,8 +37,7 @@ export const MODULES = {
     cols: ["company_id", "term_state", "licensed_users", "billing_months", "agreed_total_minor", "starts_at", "ends_at"], actions: { generate_invoice: { label: "Generate draft invoice", scope: "row" } } },
   // Support
   // Support tickets moved to D1 (cloudflare/control/tickets.mjs, migration 0004).
-  documents: { title: "Company documents", group: "support", table: "saas_documents", order: "created_at.desc", view: P.supV, manage: P.supM,
-    cols: ["company_id", "category", "filename", "size_bytes", "status", "created_at"], actions: { upload: { label: "Upload document", scope: "module" }, download: { label: "Download", scope: "row", read: true } } },
+  // Company documents moved to D1 + R2 (cloudflare/control/documents.mjs, migration 0005).
   // Platform
   products: { title: "Products", group: "platform", table: "saas_products", order: "name.asc", view: P.platV, manage: P.platM,
     cols: ["code", "name", "active", "created_at"], fields: [f("code", "Product code", "code"), f("name", "Product name", "text", { max: 100 }), f("active", "Enabled", "bool")] },
@@ -253,29 +250,5 @@ export function createBridge({ db, env, admin, ipHash, can }) {
       return { result };
     },
 
-    async uploadDocument(query, bytes, type) {
-      const m = mod("documents", "manage");
-      if (!DOC_TYPES.includes(type)) v.badInput("file", "Upload a PDF, PNG or JPEG file.");
-      if (!bytes.length || bytes.length > MAX_DOC) v.badInput("file", "Files must be between 1 byte and 10 MB.");
-      const meta = { company_id: rowId(query.get("company_id")), category: v.oneOf(query.get("category"), "category", ["agreement", "registration", "tax", "other"]), filename: v.text(query.get("filename"), "filename", { min: 1, max: 160 }).replace(/[\\/]/g, "_"), mime_type: type, size_bytes: bytes.length };
-      const rec = (await call(env, rest(m.table, "select=*"), { method: "POST", body: meta, headers: { Prefer: "return=representation" } }))?.[0];
-      if (!rec?.object_path) fail(503, "BRIDGE_UNAVAILABLE", "The legacy system did not accept the document record.");
-      const path = "/storage/v1/object/saas-company-documents/" + rec.object_path.split("/").map(encodeURIComponent).join("/");
-      const up = await sb(env, path, { method: "POST", body: bytes, token: await bridgeToken(env), headers: { "Content-Type": type, "x-upsert": "false" } });
-      if (!up.ok) fail(503, "UPLOAD_FAILED", "The file upload failed; the pending record was kept. Retry the upload.");
-      const done = await call(env, rest(m.table, `id=eq.${rec.id}&select=*`), { method: "PATCH", body: { status: "uploaded" }, headers: { Prefer: "return=representation" } });
-      await audit("documents.upload", { targetType: "documents", targetId: rec.id, details: { company_id: meta.company_id, category: meta.category, filename: meta.filename, size_bytes: meta.size_bytes } });
-      return done?.[0] ?? rec;
-    },
-    async downloadDocument(id) {
-      const m = mod("documents");
-      const rec = await one(m, id);
-      if (!rec.object_path || rec.status !== "uploaded") fail(404, "NOT_FOUND", "This document has no uploaded file.");
-      const res = await sb(env, "/storage/v1/object/authenticated/saas-company-documents/" + rec.object_path.split("/").map(encodeURIComponent).join("/"), { token: await bridgeToken(env), raw: true });
-      if (!res.ok) fail(503, "BRIDGE_UNAVAILABLE", "The file could not be retrieved.");
-      const type = DOC_TYPES.includes(rec.mime_type) ? rec.mime_type : "application/octet-stream";
-      const name = String(rec.filename || "document").replace(/[^\w. -]/g, "_").slice(0, 120);
-      return new Response(res.body, { headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" } });
-    },
   };
 }

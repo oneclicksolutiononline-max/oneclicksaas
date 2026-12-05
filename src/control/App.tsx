@@ -9,6 +9,7 @@ import { CustomPlan, FeatureEdit, Features, Plans, PublishVersion } from "./page
 import { Account, AdminNew, Admins, Audit, Integration } from "./pages/admin"
 import { Payments } from "./pages/payments"
 import { TicketForm, Tickets } from "./pages/tickets"
+import { DocumentRetry, DocumentUpload, Documents } from "./pages/documents"
 import { LegacyAction, LegacyHub, LegacyModule, LegacyRecordForm } from "./pages/legacy"
 
 // One sidebar for the whole SaaS: Control Center pages plus the legacy-only modules served through the
@@ -19,7 +20,7 @@ const NAV: { group: string; items: { path: string; label: string; icon: string; 
   { group: "Clients", items: [
     { path: "/clients", label: "Clients", icon: "clients", perm: "clients.view" },
     { path: "/tickets", label: "Support tickets", icon: "support", perm: "tickets.view" },
-    { path: "/legacy/documents", label: "Company documents", icon: "document", perm: "legacy.support.view" },
+    { path: "/documents", label: "Company documents", icon: "document", perm: "documents.view" },
   ] },
   { group: "Commercial", items: [
     { path: "/plans", label: "Plans & pricing", icon: "plans", perm: "plans.view" },
@@ -159,6 +160,12 @@ function Route({ me }: { me: Me }) {
     case "integration": return has("integration.view") ? <Integration /> : denied
     case "account": return <Account me={me} />
     case "payments": return has("payments.view") ? <Payments /> : denied
+    case "documents":
+      if (!has("documents.view")) return denied
+      if (!b) return <Documents />
+      if (b === "upload") return <DocumentUpload />
+      if (c === "retry") return <DocumentRetry id={b} />
+      break
     case "tickets":
       if (!has("tickets.view")) return denied
       if (!b) return <Tickets />
@@ -169,6 +176,7 @@ function Route({ me }: { me: Me }) {
       const d = parts[3]
       if (!b) return <LegacyHub />
       if (b === "tickets") return <Redirect to="/tickets" /> // moved to D1
+      if (b === "documents") return <Redirect to="/documents" /> // moved to D1 + R2
       if (!c) return <LegacyModule moduleKey={b} />
       if (c === "new") return <LegacyRecordForm moduleKey={b} />
       if (d === "edit") return <LegacyRecordForm moduleKey={b} id={c} />

@@ -22,14 +22,14 @@ const ALL = [
   "payments.view", "payments.online",
   // Legacy Supabase modules served through the bridge. Billing and platform management stay Super Admin
   // only, exactly as in the legacy app (where these actions required a Super Admin).
-  "legacy.billing.view", "legacy.billing.manage", "legacy.support.view", "legacy.support.manage", "tickets.view", "tickets.manage",
+  "legacy.billing.view", "legacy.billing.manage", "legacy.support.view", "legacy.support.manage", "tickets.view", "tickets.manage", "documents.view", "documents.manage", "documents.sensitive",
   "legacy.platform.view", "legacy.platform.manage", "legacy.records.view",
 ];
 export const PERMISSIONS = Object.freeze({
   super_admin: ALL,
-  csm: ["dashboard.view", "clients.view", "clients.manage", "clients.lifecycle", "invitations.manage", "branding.manage", "features.view", "features.client", "plans.view", "subscriptions.view", "usage.view", "integration.view", "legacy.billing.view", "legacy.support.view", "legacy.support.manage", "legacy.records.view", "tickets.view", "tickets.manage"],
-  billing: ["dashboard.view", "clients.view", "features.view", "plans.view", "subscriptions.view", "subscriptions.manage", "payments.record", "addons.manage", "storage.manage", "usage.view", "payments.view", "payments.online", "legacy.billing.view", "legacy.support.view", "legacy.records.view", "tickets.view"],
-  viewer: ["dashboard.view", "clients.view", "features.view", "plans.view", "subscriptions.view", "usage.view", "payments.view", "legacy.billing.view", "legacy.support.view", "legacy.platform.view", "legacy.records.view", "tickets.view"],
+  csm: ["dashboard.view", "clients.view", "clients.manage", "clients.lifecycle", "invitations.manage", "branding.manage", "features.view", "features.client", "plans.view", "subscriptions.view", "usage.view", "integration.view", "legacy.billing.view", "legacy.support.view", "legacy.support.manage", "legacy.records.view", "tickets.view", "tickets.manage", "documents.view", "documents.manage"],
+  billing: ["dashboard.view", "clients.view", "features.view", "plans.view", "subscriptions.view", "subscriptions.manage", "payments.record", "addons.manage", "storage.manage", "usage.view", "payments.view", "payments.online", "legacy.billing.view", "legacy.support.view", "legacy.records.view", "tickets.view", "documents.view"],
+  viewer: ["dashboard.view", "clients.view", "features.view", "plans.view", "subscriptions.view", "usage.view", "payments.view", "legacy.billing.view", "legacy.support.view", "legacy.platform.view", "legacy.records.view", "tickets.view", "documents.view"],
 });
 export const can = (admin, perm) => !!admin && (PERMISSIONS[admin.role] || []).includes(perm);
 export function require(ctx, perm) {

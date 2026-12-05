@@ -3,3 +3,6 @@ dist/
 .vercel/
 .env
 .env.*
+
+# Private document staging from scripts/import-legacy-documents.mjs (never commit)
+legacy-documents-staging/
