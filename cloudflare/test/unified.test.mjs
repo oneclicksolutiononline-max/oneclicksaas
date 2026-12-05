@@ -301,3 +301,38 @@ test("one login: with UNIFIED_LOGIN the legacy sign-in is retired and / opens th
   const off = makeEnv();
   assert.equal((await worker.fetch(new Request(ORIGIN + "/"), off, {})).status, 200, "legacy app still served until the flag is set");
 });
+
+test("legacy import: generated SQL applies cleanly, keeps codes, maps plans explicitly and yields working clients", async () => {
+  const { buildImport } = await import("../../scripts/import-legacy.mjs");
+  const env = makeEnv();
+  const { b: owner } = await bootstrapSuperAdmin(env);
+  const plans = data(await owner.get("/api/v1/plans"));
+  const ver = data(await owner.post("/api/v1/plans/STANDARD/versions", { price: "100", pricing_mode: "per_employee", billing_months: 12, employee_limit: 100, storage_bytes: GB, trial_days: 0, features: plans.find((p) => p.code === "STANDARD").template_features }));
+  const src = {
+    saas_companies: [
+      { id: "aaaaaaaa-0000-4000-8000-000000000001", code: "rcl-demo", name: "Synthetic Legacy One", contact_email: "one@legacy.synthetic.test", admin_account_email: "admin@legacy.synthetic.test", tax_id: "27ABCDE1234F1Z5", status: "active" },
+      { id: "aaaaaaaa-0000-4000-8000-000000000002", code: "OLD_2", name: "Synthetic Legacy Two", company_email: "two@legacy.synthetic.test", status: "active" },
+      { id: "aaaaaaaa-0000-4000-8000-000000000003", code: "NOEMAIL", name: "No Email", status: "active" },
+    ],
+    saas_subscriptions: [
+      { id: "bbbbbbbb-0000-4000-8000-000000000001", company_id: "aaaaaaaa-0000-4000-8000-000000000001", plan_id: "cccccccc-0000-4000-8000-000000000001", state: "active", licensed_users: 40, billing_months: 12, agreed_total_minor: 4800000, starts_at: new Date(Date.now() - 86400000).toISOString(), ends_at: new Date(Date.now() + 300 * 86400000).toISOString() },
+      { id: "bbbbbbbb-0000-4000-8000-000000000002", company_id: "aaaaaaaa-0000-4000-8000-000000000002", plan_id: "cccccccc-0000-4000-8000-000000000999", state: "active", licensed_users: 5, billing_months: 1, agreed_total_minor: 500, starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 86400000 * 30).toISOString() },
+    ],
+  };
+  const { sql, report } = buildImport(src, { "cccccccc-0000-4000-8000-000000000001": ver.id });
+  env.DB.raw.exec(sql);
+  env.DB.raw.exec(sql); // idempotent
+  assert.equal(report.companies.imported.length, 2);
+  assert.equal(report.companies.skipped[0].reason, "no valid contact, company or admin email");
+  assert.equal(report.subscriptions.needs_plan_map.length, 1);
+  const list = data(await owner.get("/api/v1/clients"));
+  const one = list.find((c) => c.company_code === "RCL-DEMO");
+  assert.deepEqual([one.lifecycle, one.subscription_status, one.total_amount_minor], ["active", "active", 4800000]);
+  assert.equal(list.find((c) => c.company_code === "OLD_2").lifecycle, "onboarding");
+  const snap = (await hrCall(env, "/api/hr/v1/entitlements", { company_code: "RCL-DEMO" })).body.snapshot;
+  assert.equal(snap.access.allowed, true);
+  assert.equal(snap.limits.employees, 40);
+  assert.deepEqual(snap.administrators.map((a) => a.email), ["admin@legacy.synthetic.test"]);
+  const map = await env.DB.prepare("SELECT count(*) AS n FROM saas_legacy_map").first();
+  assert.equal(map.n, 3);
+});

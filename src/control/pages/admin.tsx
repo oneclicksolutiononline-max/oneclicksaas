@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { api, dateTime, go, relative, titleCase, useLoad, useRoute, type Me } from "../lib"
-import { Badge, Btn, Card, ConfirmButton, ErrorBox, Field, Form, Icon, Loading, Notice, OneTime, Page, Table } from "../ui"
+import { Badge, Btn, Card, ConfirmButton, ErrorBox, Field, Form, Icon, Loading, Notice, OneTime, Page, Table, useCan } from "../ui"
 import { AuditList } from "./clients"
 
 const ROLE_HELP: Record<string, string> = {
@@ -86,7 +86,7 @@ export function Audit() {
 export function Integration() {
   const { data, error, loading, reload } = useLoad(() => api<any>("GET", "/integration"))
   return (
-    <Page title="HR integration" subtitle="Signed server-to-server sync with ONE CLICK HR. No database is shared." back={null} actions={<Btn onClick={reload}>Refresh</Btn>}>
+    <Page title="Integrations" subtitle="ONE CLICK HR sync, invitation email and payment gateway. No database is shared." back={null} actions={<Btn onClick={reload}>Refresh</Btn>}>
       <ErrorBox error={error} onRetry={reload} />
       {loading && !data ? <Loading /> : data && <>
         <Card title="Configuration">
@@ -107,6 +107,8 @@ export function Integration() {
           ]} />
         </Card>
       </>}
+      <EmailStatus />
+      <GatewayStatus />
     </Page>
   )
 }
@@ -127,5 +129,47 @@ export function Account({ me }: { me: Me }) {
         </Form>
       </Card>
     </Page>
+  )
+}
+
+function EmailStatus() {
+  const { data, error, loading, reload } = useLoad(() => api<any>("GET", "/email"))
+  return (
+    <Card title="Invitation email" actions={<Btn kind="ghost" onClick={reload}>Refresh</Btn>}>
+      <ErrorBox error={error} onRetry={reload} />
+      {loading && !data ? <Loading /> : data && <>
+        <ul className="oc-checks">
+          <li className={data.configured ? "ok" : "bad"}>Email provider switched on (EMAIL_PROVIDER=resend, RESEND_API_KEY, EMAIL_FROM){data.from ? ` · sending as ${data.from}` : ""}</li>
+          <li className={data.webhook_configured ? "ok" : "bad"}>Delivery webhook verified (RESEND_WEBHOOK_SECRET)</li>
+        </ul>
+        {!data.configured && <Notice tone="warn">Invitation email is off until the owner approves activation. Until then, invitations produce a one-time link to share securely.</Notice>}
+        <div className="oc-stats compact">{["queued", "sent", "delivered", "bounced", "failed"].map((k) => <div key={k} className="oc-stat"><span>{titleCase(k)}</span><strong>{data.counts[k] ?? 0}</strong></div>)}</div>
+        <Table rows={data.recent} empty="No invitation emails yet." cols={[
+          { label: "Client", cell: (r: any) => <button type="button" className="oc-link" onClick={() => go(`/clients/${r.client_id}?tab=admins`)}>{r.display_name}</button> },
+          { label: "To", cell: (r: any) => r.to_email },
+          { label: "Status", cell: (r: any) => <Badge value={r.status} /> },
+          { label: "Detail", cell: (r: any) => r.last_error ?? (r.delivered_at ? `Delivered ${relative(r.delivered_at)}` : r.sent_at ? `Sent ${relative(r.sent_at)}` : dateTime(r.created_at)) },
+        ]} />
+      </>}
+    </Card>
+  )
+}
+
+function GatewayStatus() {
+  const can = useCan()
+  const { data, error, loading } = useLoad(() => (can("payments.view") ? api<any>("GET", "/payments?channel=gateway") : Promise.resolve(null)))
+  if (!can("payments.view")) return null
+  const gw = data?.gateway
+  return (
+    <Card title="Online payments">
+      <ErrorBox error={error} />
+      {loading && !data ? <Loading /> : gw && <>
+        <ul className="oc-checks">
+          <li className={gw.configured ? "ok" : "bad"}>Payment gateway {gw.configured ? `connected: ${gw.gateway}${gw.test_mode ? " (test mode, local only)" : ""}` : "not selected"}</li>
+          <li className={gw.live ? "ok" : "bad"}>Live payments {gw.live ? "on" : "off (needs owner approval)"}</li>
+        </ul>
+        <Notice>Card and bank details are entered only on the gateway's hosted page and never reach ONE CLICK. Gateway notifications are signature-verified and booked exactly once.</Notice>
+      </>}
+    </Card>
   )
 }

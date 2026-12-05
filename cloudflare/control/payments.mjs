@@ -198,5 +198,5 @@ export async function handleTestCheckout(request, env, requestId) {
   const body = JSON.stringify({ event_id: "evt_" + crypto.randomUUID().replaceAll("-", ""), type: outcome === "paid" ? "payment.captured" : "payment.failed", order_id: r.gateway_order_id, payment_id: "pay_" + crypto.randomUUID().replaceAll("-", "").slice(0, 18), amount_minor: r.amount_minor, currency: "INR", occurred_at: nowIso() });
   const signed = new Request(request.url, { method: "POST", headers: { "X-Test-Signature": await testGateway.sign(env, body) } });
   await handlePaymentWebhook(signed, env, "test", body);
-  return new Response(null, { status: 303, headers: { Location: `${env.CONTROL_ORIGIN_OVERRIDE}/control/#/clients/${r.cid}/billing`, "Cache-Control": "no-store" } });
+  return new Response(null, { status: 303, headers: { Location: `${env.CONTROL_ORIGIN_OVERRIDE}/control/#/clients/${r.cid}?tab=subscription`, "Cache-Control": "no-store" } });
 }

@@ -63,6 +63,8 @@ export function parentOf(path: string) {
   const p = path.split("/").filter(Boolean)
   if (p.length <= 1) return null
   if (p[0] === "clients" && p.length >= 3) return "/clients/" + p[1]
+  if (p[0] === "legacy" && p.length >= 3) return "/legacy/" + p[1]
+  if (p[0] === "legacy" && p.length === 2) return null // top-level sidebar destinations
   return "/" + p.slice(0, -1).join("/")
 }
 

@@ -101,14 +101,18 @@ export function Invite({ id }: { id: string }) {
   return (
     <Shell id={id} title="Invite administrator" subtitle={onboarding ? "Onboarding step 3 of 4" : undefined}>
       {(d) => result ? <Card>
-        <OneTime title={`Invitation for ${result.email}`} value={result.invite_url} note={`Send this link to the administrator securely. It is shown only once and expires ${date(result.expires_at)}. They will verify their email with a one-time code in ONE CLICK HR (company code ${result.company_code}).`} />
+        {result.invite_url
+          ? <OneTime title={`Invitation for ${result.email}`} value={result.invite_url} note={`Send this link to the administrator securely. It is shown only once and expires ${date(result.expires_at)}. They will verify their email with a one-time code in ONE CLICK HR (company code ${result.company_code}).`} />
+          : <Notice tone="ok"><span><b>Invitation emailed to {result.email}.</b> It includes the company name, company code {result.company_code}, a single-use activation link and its expiry ({date(result.expires_at)}). Track delivery on the Administrators tab.</span></Notice>}
         <div className="oc-row"><Btn kind="primary" onClick={() => go(onboarding ? `/clients/${id}?tab=branding` : `/clients/${id}?tab=admins`)}>{onboarding ? "Continue to branding" : "Done"}</Btn></div>
       </Card> : <Card>
         <Form submit="Create invitation" onSubmit={async (fd) => setResult(await api("POST", `/clients/${id}/invitations`, { email: fd.get("email"), full_name: fd.get("full_name"), role: fd.get("role") }))}>
           <Field label="Full name"><input name="full_name" required minLength={2} maxLength={120} autoFocus defaultValue={d.invitations.length ? "" : d.client.contact_name} /></Field>
           <Field label="Email"><input name="email" type="email" required maxLength={254} defaultValue={d.invitations.length ? "" : d.client.contact_email} /></Field>
           <Field label="Role"><select name="role" defaultValue="client_admin"><option value="client_admin">Client administrator (owner)</option><option value="hr_admin">HR administrator</option></select></Field>
-          <Notice>Re-inviting the same email revokes the earlier pending link.</Notice>
+          {d.email_configured
+            ? <Notice>A branded invitation email is sent automatically. Re-inviting the same email replaces the earlier link.</Notice>
+            : <Notice tone="warn">Invitation email is not switched on yet: you will get a one-time link to share securely. Re-inviting the same email revokes the earlier link.</Notice>}
         </Form>
       </Card>}
     </Shell>
@@ -180,6 +184,47 @@ export function Payment({ id }: { id: string }) {
               <Stat label="Balance" value={money(s.balance_minor)} tone="warn" />
             </div>
             <p className="oc-muted">{date(s.term_start)} → {date(s.term_end)}</p>
+          </Card>
+        </div>
+      }}
+    </Shell>
+  )
+}
+
+// ---------------------------------------------------------------- online payment request
+export function PayOnline({ id }: { id: string }) {
+  const subId = new URLSearchParams(location.hash.split("?")[1]).get("sub")
+  const status = useLoad(() => api<any>("GET", "/payments?channel=gateway"))
+  const [created, setCreated] = useState<any>(null)
+  return (
+    <Shell id={id} title="Request online payment">
+      {(d) => {
+        const s = d.subscriptions.find((x: any) => x.id === subId)
+        if (!s) return <Notice tone="bad">Subscription not found.</Notice>
+        const gw = status.data?.gateway
+        if (status.loading && !gw) return <Loading />
+        if (gw && !gw.configured) return <Card><Notice tone="warn"><span><b>Online payments are not enabled yet.</b> No payment gateway has been selected. Record payments received by bank transfer, UPI or cheque with <button type="button" className="oc-link" onClick={() => go(`/clients/${id}/payment?sub=${s.id}`)}>Record payment</button>.</span></Notice></Card>
+        if (created) return <Card>
+          <OneTime title={`Payment link for ${money(created.amount_minor)}`} value={created.checkout_url} note={`The client pays on the gateway's secure page; card and bank details never reach ONE CLICK. The payment is recorded automatically when the gateway confirms it. Link expires ${date(created.expires_at)}.`} />
+          {gw?.test_mode && <Notice tone="warn">Test gateway: no real money moves. Open the link to simulate a payment.</Notice>}
+          <div className="oc-row"><Btn kind="primary" onClick={() => go(`/clients/${id}?tab=subscription`)}>Done</Btn></div>
+        </Card>
+        return <div className="oc-split">
+          <Card>
+            <Form submit="Create payment link" onSubmit={async (fd) => setCreated(await api("POST", `/subscriptions/${s.id}/payment-requests`, { amount: fd.get("amount"), expires_days: Number(fd.get("expires_days")), note: fd.get("note") }))}>
+              <Field label="Amount (₹)" hint="Up to the outstanding balance of this term."><input name="amount" inputMode="decimal" pattern="\d{1,10}(\.\d{1,2})?" required defaultValue={rupees(s.balance_minor)} autoFocus /></Field>
+              <Field label="Link valid for"><select name="expires_days" defaultValue="7">{[1, 3, 7, 14, 30].map((n) => <option key={n} value={n}>{n} day{n > 1 ? "s" : ""}</option>)}</select></Field>
+              <Field label="Note" wide><input name="note" maxLength={300} placeholder="Shown to staff only, e.g. invoice reference" /></Field>
+              <Notice>One open link per term. Duplicate gateway notifications and second charges are never booked twice; they are flagged for review.</Notice>
+            </Form>
+          </Card>
+          <Card title="Term">
+            <div className="oc-stats compact">
+              <Stat label="Term value" value={money(s.total_amount_minor)} />
+              <Stat label="Paid" value={money(s.paid_minor)} />
+              <Stat label="Balance" value={money(s.balance_minor)} tone="warn" />
+            </div>
+            <p className="oc-muted">Gateway: {gw?.gateway ?? "—"}{gw?.test_mode ? " (test mode)" : ""}</p>
           </Card>
         </div>
       }}

@@ -42,6 +42,7 @@ const TONES: Record<string, string> = {
   onboarding: "gold", pending: "gold", beta: "gold", grace: "warn", draft: "muted", planned: "muted", invited: "gold",
   suspended: "bad", expired: "bad", failed: "bad", revoked: "muted", cancelled: "muted", superseded: "muted", archived: "muted", retired: "muted", disabled: "bad", denied: "bad", failure: "bad",
   pending_activation: "gold", none: "muted",
+  paid: "ok", partial: "gold", unpaid: "warn", open: "gold", in_progress: "gold", resolved: "ok", closed: "muted", uploaded: "ok", sent: "gold", queued: "gold", review: "warn", bounced: "bad", complained: "bad", invoiced: "ok", issued: "ok",
 }
 export function Badge({ value, label }: { value: string; label?: string }) {
   return <span className={"oc-badge tone-" + (TONES[value] ?? "muted")}>{label ?? value.replace(/_/g, " ")}</span>
@@ -174,6 +175,15 @@ const PATHS: Record<string, string> = {
   logout: "M15 17l5-5-5-5M20 12H9M12 21H5V3h7",
   spark: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",
   search: "M11 19a8 8 0 1 1 5.3-2l4.7 4.7",
+  support: "M4 5h16v11H8l-4 4zM8 9h8M8 12h5",
+  document: "M6 2h8l4 4v16H6zM14 2v4h4M9 12h6M9 16h6",
+  product: "M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",
+  payment: "M3 6h18v12H3zM3 10h18M7 15h3",
+  invoice: "M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4",
+  receivable: "M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.6 7 7.5s2 3 5 3.5 5 1.6 5 3.5-2.2 3-5 3-5-1.1-5-3",
+  key: "M14 10a4 4 0 1 0-4 4l1.5 1.5H14V18h2.5v2.5H20V17l-6-7z",
+  server: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
+  archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
 }
 export function Icon({ name }: { name: string }) {
   return <svg className="oc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name] ?? PATHS.spark} /></svg>

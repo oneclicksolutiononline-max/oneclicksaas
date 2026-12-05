@@ -4,23 +4,50 @@ import { Icon, Loading, PermsContext } from "./ui"
 import { Login, Mfa, Setup } from "./pages/auth"
 import { Dashboard } from "./pages/dashboard"
 import { ClientDetail, ClientEdit, ClientForm, ClientList } from "./pages/clients"
-import { AddonNew, FeatureOverride, Invite, Payment, ReasonAction, StorageQuota, Subscribe } from "./pages/client-actions"
+import { AddonNew, FeatureOverride, Invite, PayOnline, Payment, ReasonAction, StorageQuota, Subscribe } from "./pages/client-actions"
 import { CustomPlan, FeatureEdit, Features, Plans, PublishVersion } from "./pages/catalogue"
 import { Account, AdminNew, Admins, Audit, Integration } from "./pages/admin"
+import { Payments } from "./pages/payments"
+import { LegacyAction, LegacyHub, LegacyModule, LegacyRecordForm } from "./pages/legacy"
 
+// One sidebar for the whole SaaS: Control Center pages plus the legacy-only modules served through the
+// Worker bridge. Each destination appears exactly once; overlapping legacy pages (companies, plans,
+// subscriptions, staff, audit) are reachable only as read-only records under "Legacy records".
 const NAV: { group: string; items: { path: string; label: string; icon: string; perm: string }[] }[] = [
   { group: "Overview", items: [{ path: "/dashboard", label: "Dashboard", icon: "dashboard", perm: "dashboard.view" }] },
-  { group: "Clients", items: [{ path: "/clients", label: "Clients", icon: "clients", perm: "clients.view" }] },
+  { group: "Clients", items: [
+    { path: "/clients", label: "Clients", icon: "clients", perm: "clients.view" },
+    { path: "/legacy/tickets", label: "Support tickets", icon: "support", perm: "legacy.support.view" },
+    { path: "/legacy/documents", label: "Company documents", icon: "document", perm: "legacy.support.view" },
+  ] },
   { group: "Commercial", items: [
     { path: "/plans", label: "Plans & pricing", icon: "plans", perm: "plans.view" },
     { path: "/features", label: "Feature catalogue", icon: "features", perm: "features.view" },
+    { path: "/legacy/products", label: "Products", icon: "product", perm: "legacy.platform.view" },
+  ] },
+  { group: "Billing", items: [
+    { path: "/payments", label: "Payments", icon: "payment", perm: "payments.view" },
+    { path: "/legacy/billing_drafts", label: "Proforma & tax invoices", icon: "invoice", perm: "legacy.billing.view" },
+    { path: "/legacy/invoices", label: "Invoice register", icon: "invoice", perm: "legacy.billing.view" },
+    { path: "/legacy/invoice_balances", label: "Receivables", icon: "receivable", perm: "legacy.billing.view" },
+    { path: "/legacy/invoice_payments", label: "Invoice payments", icon: "payment", perm: "legacy.billing.view" },
+    { path: "/legacy/subscription_terms", label: "Billing terms", icon: "plans", perm: "legacy.billing.view" },
+  ] },
+  { group: "Platform", items: [
+    { path: "/legacy/license_clients", label: "License API credentials", icon: "key", perm: "legacy.platform.view" },
+    { path: "/legacy/ai_settings", label: "AI settings", icon: "spark", perm: "legacy.platform.view" },
+    { path: "/legacy/infra_metrics", label: "Infrastructure & costs", icon: "server", perm: "legacy.platform.view" },
   ] },
   { group: "Security", items: [
     { path: "/admins", label: "Staff & roles", icon: "admins", perm: "admins.manage" },
     { path: "/audit", label: "Audit log", icon: "audit", perm: "audit.view" },
-    { path: "/integration", label: "HR integration", icon: "integration", perm: "integration.view" },
+    { path: "/integration", label: "Integrations", icon: "integration", perm: "integration.view" },
+    { path: "/legacy", label: "Legacy records", icon: "archive", perm: "legacy.records.view" },
   ] },
 ]
+const NAV_PATHS = NAV.flatMap((g) => g.items.map((i) => i.path))
+/** The most specific sidebar entry that contains the current route. */
+const activeNav = (path: string) => NAV_PATHS.filter((p) => path === p || path.startsWith(p + "/")).sort((a, b) => b.length - a.length)[0] ?? ""
 
 export function App() {
   const { parts } = useRoute()
@@ -66,7 +93,7 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, mark, { passive: true })
     return () => { clearInterval(t); for (const ev of ["pointerdown", "keydown"]) window.removeEventListener(ev, mark) }
   }, [])
-  const active = "/" + (parts[0] ?? "dashboard")
+  const active = activeNav(parts.length ? path : "/dashboard")
   return (
     <div className={"oc-shell" + (drawer ? " drawer-open" : "")}>
       <a className="oc-skip" href="#oc-main" onClick={(e) => { e.preventDefault(); document.getElementById("oc-main")?.focus() }}>Skip to content</a>
@@ -115,6 +142,7 @@ function Route({ me }: { me: Me }) {
         case "reason": return <ReasonAction id={b} />
         case "feature": return <FeatureOverride id={b} />
         case "storage": return <StorageQuota id={b} />
+        case "pay-online": return has("payments.online") ? <PayOnline id={b} /> : denied
       }
       break
     case "plans":
@@ -129,6 +157,16 @@ function Route({ me }: { me: Me }) {
     case "audit": return has("audit.view") ? <Audit /> : denied
     case "integration": return has("integration.view") ? <Integration /> : denied
     case "account": return <Account me={me} />
+    case "payments": return has("payments.view") ? <Payments /> : denied
+    case "legacy": {
+      const d = parts[3]
+      if (!b) return <LegacyHub />
+      if (!c) return <LegacyModule moduleKey={b} />
+      if (c === "new") return <LegacyRecordForm moduleKey={b} />
+      if (d === "edit") return <LegacyRecordForm moduleKey={b} id={c} />
+      if (d) return <LegacyAction moduleKey={b} id={c === "_" ? undefined : c} action={d} />
+      break
+    }
   }
   return <section className="oc-page"><h1>Page not found</h1><button className="oc-btn" onClick={() => go("/dashboard")}>Go to dashboard</button></section>
 }

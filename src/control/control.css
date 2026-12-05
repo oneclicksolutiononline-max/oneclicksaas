@@ -249,3 +249,41 @@ textarea { resize: vertical }
 .oc-qr { display: grid; justify-items: center; gap: 10px; padding: 12px; background: var(--bg); border-radius: 14px }
 .oc-qr img { border-radius: 10px; border: 1px solid var(--line); background: #fff }
 .oc-qr code { display: block; margin-top: 8px; font-size: 15px; letter-spacing: .08em; text-align: center; user-select: all }
+
+/* ---------------------------------------------------------------- company code, delivery status */
+.oc-upper { text-transform: uppercase }
+.oc-code-status { font-weight: 600 }
+.oc-code-status.tone-ok { color: var(--ok) }
+.oc-code-status.tone-bad { color: var(--bad) }
+.oc-code-status.tone-warn { color: var(--gold-dark) }
+.oc-code-status.tone-info { color: var(--muted); font-weight: 500 }
+.oc-error-text { display: block; color: var(--bad); margin-top: 4px; max-width: 42ch }
+
+/* ---------------------------------------------------------------- legacy records hub */
+.oc-hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px }
+.oc-hub-item { display: grid; gap: 2px; text-align: left; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer }
+.oc-hub-item:hover, .oc-hub-item:focus-visible { border-color: var(--gold-line); background: var(--gold-soft) }
+
+/* ---------------------------------------------------------------- printable documents */
+.oc-paper { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 32px; margin-top: 14px; max-width: 900px }
+.oc-paper-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; border-bottom: 2px solid var(--gold-line); padding-bottom: 16px; margin-bottom: 12px }
+.oc-paper-head img { height: 40px; width: auto }
+.oc-paper-head h2 { margin: 0; font-size: 20px; letter-spacing: .04em }
+.oc-paper-head p { margin: 2px 0; text-align: right; color: var(--muted) }
+.oc-paper-head div { text-align: right }
+.oc-paper-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 16px 0 }
+.oc-paper-party p { margin: 2px 0 }
+.oc-paper-table { width: 100%; border-collapse: collapse; margin: 14px 0 }
+.oc-paper-table th, .oc-paper-table td { border: 1px solid var(--line-strong); padding: 8px 10px; text-align: left; font-size: 14px }
+.oc-paper-table th { background: var(--bg) }
+.oc-paper-totals { margin-left: auto; max-width: 340px; text-align: right }
+.oc-paper-totals p { margin: 4px 0 }
+@media (max-width: 759px) { .oc-paper { padding: 18px } .oc-paper-parties { grid-template-columns: 1fr } .oc-paper-table { display: block; overflow-x: auto } }
+@media print {
+  .oc-topbar, .oc-nav, .oc-scrim, .oc-skip, .oc-page-head, .oc-no-print { display: none !important }
+  .oc-shell { display: block !important }
+  .oc-main { padding: 0 !important; margin: 0 !important }
+  .oc-paper { border: 0; padding: 0; margin: 0; max-width: none }
+  body { background: #fff }
+}
+.oc-paper-total { font-size: 18px; font-weight: 700; color: var(--ink); margin: 8px 0 }

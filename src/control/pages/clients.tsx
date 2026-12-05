@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { api, bytes, date, dateTime, go, money, protectedImage, relative, titleCase, useLoad, useRoute } from "../lib"
-import { Badge, Btn, Card, ConfirmButton, Empty, ErrorBox, Field, Form, Icon, Loading, Meter, Notice, Page, Stat, Table, Tabs, useCan } from "../ui"
+import { Badge, Btn, Card, ConfirmButton, Empty, ErrorBox, Field, Form, Icon, Loading, Meter, Notice, OneTime, Page, Stat, Table, Tabs, useCan } from "../ui"
 
 const LIFECYCLES = ["", "draft", "onboarding", "active", "suspended", "archived"]
 
@@ -45,16 +45,13 @@ export function ClientForm({ client }: { client?: any }) {
       <Card>
         <Form submit={editing ? "Save changes" : "Create client"} onSubmit={async (fd) => {
           const body: any = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]))
-          if (!body.company_code) delete body.company_code
           if (!body.gstin) body.gstin = null
           if (editing) { await api("PATCH", "/clients/" + client.id, { ...body, revision: client.revision }); go("/clients/" + client.id) }
           else { const r = await api<any>("POST", "/clients", body); go(`/clients/${r.id}/subscribe?mode=start&onboarding=1`) }
         }}>
           <Field label="Registered legal name"><input name="legal_name" required minLength={2} maxLength={200} defaultValue={client?.legal_name} autoFocus /></Field>
           <Field label="Display name" hint="Shown in HR and on the client's branding."><input name="display_name" minLength={2} maxLength={120} defaultValue={client?.display_name} /></Field>
-          <Field label="Company code" hint={editing ? (["draft", "onboarding"].includes(client.lifecycle) ? "Editable until activation. Type GENERATE for a new code." : "Fixed after activation.") : "Leave blank to generate one automatically (e.g. ACME-7K3P)."}>
-            <input name="company_code" className="oc-mono" maxLength={20} pattern="[A-Za-z][A-Za-z0-9-]{3,19}" defaultValue={client?.company_code} disabled={editing && !["draft", "onboarding"].includes(client.lifecycle)} onChange={(e) => { if (e.target.value.toUpperCase() === "GENERATE") e.target.value = "generate" }} />
-          </Field>
+          <CodeField client={client} />
           <Field label="Industry"><input name="industry" maxLength={80} defaultValue={client?.industry} /></Field>
           <Field label="Primary contact"><input name="contact_name" required minLength={2} maxLength={120} defaultValue={client?.contact_name} /></Field>
           <Field label="Contact email"><input name="contact_email" type="email" required maxLength={254} defaultValue={client?.contact_email} /></Field>
@@ -64,6 +61,36 @@ export function ClientForm({ client }: { client?: any }) {
         </Form>
       </Card>
     </Page>
+  )
+}
+
+/** Manually entered company code with a live availability check (server re-validates on save). */
+function CodeField({ client }: { client?: any }) {
+  const [value, setValue] = useState<string>(client?.company_code ?? "")
+  const [status, setStatus] = useState<{ tone: "ok" | "bad" | "info"; text: string } | null>(null)
+  useEffect(() => {
+    const code = value.trim().toUpperCase()
+    if (!code) { setStatus(null); return }
+    if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code)) { setStatus({ tone: "bad", text: "3–32 characters: A–Z, 0–9, hyphen or underscore, starting with a letter or digit." }); return }
+    if (client && code === client.company_code) { setStatus(null); return }
+    setStatus({ tone: "info", text: "Checking availability…" })
+    let live = true
+    const t = setTimeout(() => {
+      api<any>("GET", `/clients/check-code?code=${encodeURIComponent(code)}${client ? "&client_id=" + client.id : ""}`)
+        .then((r) => live && setStatus({ tone: r.available ? "ok" : "bad", text: r.message }))
+        .catch((e) => live && setStatus({ tone: "bad", text: e.message }))
+    }, 350)
+    return () => { live = false; clearTimeout(t) }
+  }, [value, client])
+  const changed = client && value.trim().toUpperCase() !== client.company_code
+  return (
+    <Field label="Company code" hint={<>
+      {status ? <span className={"oc-code-status tone-" + status.tone} role="status">{status.text}</span> : client ? "Used by administrators to sign in to ONE CLICK HR." : "Enter the code agreed with the client, e.g. ACME-PUNE."}
+      {changed && <span className="oc-code-status tone-info"> Saving updates ONE CLICK HR automatically. The old code stays reserved for this client and keeps working for HR lookups.</span>}
+    </>}>
+      <input name="company_code" className="oc-mono oc-upper" required minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,31}" value={value} autoComplete="off" spellCheck={false}
+        disabled={client?.lifecycle === "archived"} onChange={(e) => setValue(e.target.value.toUpperCase())} aria-invalid={status?.tone === "bad" || undefined} />
+    </Field>
   )
 }
 
@@ -113,6 +140,7 @@ export function ClientDetail({ id }: { id: string }) {
             <dt>Contact</dt><dd>{client.contact_name}<br /><a href={"mailto:" + client.contact_email}>{client.contact_email}</a>{client.contact_phone && <><br />{client.contact_phone}</>}</dd>
             {client.gstin && <><dt>GSTIN</dt><dd className="oc-mono">{client.gstin}</dd></>}
             {client.industry && <><dt>Industry</dt><dd>{client.industry}</dd></>}
+            {data.previous_codes?.length > 0 && <><dt>Previous codes</dt><dd className="oc-mono">{data.previous_codes.join(", ")}</dd></>}
             <dt>Created</dt><dd>{date(client.created_at)}</dd>
             {client.activated_at && <><dt>Activated</dt><dd>{date(client.activated_at)}</dd></>}
             {client.lifecycle_reason && <><dt>Note</dt><dd>{client.lifecycle_reason}</dd></>}
@@ -203,18 +231,40 @@ function SubscriptionTab({ data, reload }: { data: any; reload: () => void }) {
         { label: "Value", cell: (s: any) => money(s.total_amount_minor) },
         { label: "Paid", cell: (s: any) => money(s.paid_minor) },
         { label: "Balance", cell: (s: any) => s.balance_minor > 0 ? <b className="oc-warn-text">{money(s.balance_minor)}</b> : money(0) },
-        { label: "", cell: (s: any) => can("payments.record") && s.balance_minor > 0 && <Btn kind="ghost" onClick={() => go(`/clients/${id}/payment?sub=${s.id}`)}>Record payment</Btn> },
+        { label: "", cell: (s: any) => s.balance_minor > 0 && <div className="oc-row wrap">
+          {can("payments.record") && <Btn kind="ghost" onClick={() => go(`/clients/${id}/payment?sub=${s.id}`)}>Record payment</Btn>}
+          {can("payments.online") && <Btn kind="ghost" onClick={() => go(`/clients/${id}/pay-online?sub=${s.id}`)}>Request online payment</Btn>}
+        </div> },
       ]} />
     </Card>
+    {data.payment_requests?.length > 0 && <Card title="Online payment requests" className="span-3">
+      <Table rows={data.payment_requests} cols={[
+        { label: "Created", cell: (r: any) => date(r.created_at) },
+        { label: "Amount", cell: (r: any) => money(r.amount_minor) },
+        { label: "Status", cell: (r: any) => <><Badge value={REQUEST_TONE[r.status] ?? r.status} label={titleCase(r.status)} />{r.last_error && <small className="oc-error-text">{r.last_error}</small>}</> },
+        { label: "Expires", cell: (r: any) => r.paid_at ? `Paid ${date(r.paid_at)}` : date(r.expires_at) },
+        { label: "", cell: (r: any) => ["created", "pending"].includes(r.status) && <div className="oc-row wrap">
+          {r.checkout_url && <CopyButton value={r.checkout_url} label="Copy payment link" />}
+          {can("payments.online") && <ConfirmButton label="Cancel" kind="danger" confirm="Close this payment link?" onConfirm={async () => { await api("POST", `/payment-requests/${r.id}/cancel`, {}); reload() }} />}
+        </div> },
+      ]} />
+    </Card>}
     <Card title="Payments received" className="span-3">
       <Table rows={data.payments} empty="No payments recorded." cols={[
         { label: "Received", cell: (p: any) => date(p.received_at) },
         { label: "Amount", cell: (p: any) => money(p.amount_minor) },
+        { label: "Channel", cell: (p: any) => <Badge value={p.channel === "gateway" ? "active" : "draft"} label={p.channel === "gateway" ? "Online" : "Manual"} /> },
         { label: "Method", cell: (p: any) => titleCase(p.method) },
         { label: "Reference", cell: (p: any) => <span className="oc-mono">{p.reference}</span> },
       ]} />
     </Card>
   </div>
+}
+
+const REQUEST_TONE: Record<string, string> = { created: "pending", pending: "pending", paid: "delivered", review: "grace", expired: "expired", cancelled: "cancelled", failed: "failed" }
+export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+  const [done, setDone] = useState(false)
+  return <Btn kind="ghost" onClick={async () => { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 2000) }}>{done ? "Copied" : label}</Btn>
 }
 
 /** Saves a numeric inline field on blur; on rejection restores the value and shows the server message on the input. */
@@ -325,16 +375,28 @@ function BrandingTab({ data, logo, reload }: { data: any; logo: string | null; r
   </div>
 }
 
+const DELIVERY_LABEL: Record<string, string> = { queued: "Queued", sending: "Sending", sent: "Sent", delivered: "Delivered", delivery_delayed: "Delayed", bounced: "Bounced", complained: "Marked as spam", failed: "Failed", cancelled: "Cancelled" }
+const DELIVERY_TONE: Record<string, string> = { queued: "pending", sending: "pending", sent: "pending", delivered: "delivered", delivery_delayed: "grace", bounced: "failed", complained: "failed", failed: "failed", cancelled: "cancelled" }
 function AdminsTab({ data, reload }: { data: any; reload: () => void }) {
   const can = useCan()
+  const [resent, setResent] = useState<any>(null)
+  const resend = async (i: any) => { const r = await api<any>("POST", `/invitations/${i.id}/resend`, {}); setResent(r); reload() }
   return <Card title="Client administrators" actions={can("invitations.manage") && ["draft", "onboarding", "active"].includes(data.client.lifecycle) && <Btn kind="primary" onClick={() => go(`/clients/${data.client.id}/invite`)}><Icon name="plus" /> Invite administrator</Btn>}>
     <p className="oc-muted">Administrators sign in to ONE CLICK HR with company code <b className="oc-mono">{data.client.company_code}</b> and an email one-time code. Accepting an invitation happens in HR.</p>
+    {!data.email_configured && <Notice tone="warn">Invitation email is not switched on yet, so invitation links are shown once for you to share securely.</Notice>}
+    {resent && (resent.invite_url
+      ? <OneTime title={`New invitation link for ${resent.email}`} value={resent.invite_url} note={`The previous link no longer works. This one is shown only once and expires ${date(resent.expires_at)}.`} />
+      : <Notice tone="ok">A new invitation email is on its way to {resent.email}. The previous link no longer works.</Notice>)}
     <Table rows={data.invitations} empty="No invitations sent yet." cols={[
       { label: "Person", cell: (i: any) => <><strong>{i.full_name}</strong><small>{i.email}</small></> },
       { label: "Role", cell: (i: any) => titleCase(i.role) },
       { label: "Status", cell: (i: any) => <Badge value={i.status === "pending" && Date.parse(i.expires_at) < Date.now() ? "expired" : i.status} /> },
+      { label: "Email", cell: (i: any) => i.email_delivery ? <><Badge value={DELIVERY_TONE[i.email_delivery.status] ?? "draft"} label={DELIVERY_LABEL[i.email_delivery.status] ?? i.email_delivery.status} />{i.email_delivery.last_error && <small className="oc-error-text">{i.email_delivery.last_error}</small>}</> : <span className="oc-muted">Link shared manually</span> },
       { label: "Dates", cell: (i: any) => i.accepted_at ? `Accepted ${date(i.accepted_at)}` : i.revoked_at ? `Revoked ${date(i.revoked_at)}` : `Expires ${date(i.expires_at)}` },
-      { label: "", cell: (i: any) => can("invitations.manage") && i.status !== "revoked" && <ConfirmButton label="Revoke" kind="danger" confirm={i.status === "accepted" ? "Remove this administrator?" : "Revoke invitation?"} onConfirm={async () => { await api("POST", `/invitations/${i.id}/revoke`); reload() }} /> },
+      { label: "", cell: (i: any) => can("invitations.manage") && <div className="oc-row wrap">
+        {i.status === "pending" && <ConfirmButton label="Resend" confirm="Send a new link? The current one stops working." onConfirm={() => resend(i)} />}
+        {i.status !== "revoked" && <ConfirmButton label="Revoke" kind="danger" confirm={i.status === "accepted" ? "Remove this administrator?" : "Revoke invitation?"} onConfirm={async () => { await api("POST", `/invitations/${i.id}/revoke`); reload() }} />}
+      </div> },
     ]} />
   </Card>
 }

@@ -8,13 +8,26 @@ import { fileURLToPath } from "node:url";
 import worker from "../cloudflare/worker.mjs";
 import { totpAt } from "../cloudflare/control/crypto.mjs";
 import { Browser, PASSWORD, PNG_1PX, hrCall, makeEnv, signIn } from "../cloudflare/test/helpers.mjs";
+import { fakeLegacySupabase, fakeResend, signedResendWebhook } from "./local-fakes.mjs";
 
 const PORT = Number(process.argv[2] || 8788);
 const LOCAL = `http://localhost:${PORT}`;
 const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".json": "application/json" };
 
+// Synthetic stand-ins for every external service (see scripts/local-fakes.mjs). Nothing leaves this machine.
+const WEBHOOK_SECRET = "whsec_" + Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64");
+const BRIDGE_PASSWORD = "Bridge#Synthetic-" + crypto.randomUUID();
 const env = makeEnv({
+  UNIFIED_LOGIN: "true",
+  EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_synthetic_local_only", EMAIL_FROM: "ONE CLICK HR <invites@synthetic.test>", RESEND_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  EMAIL_TRANSPORT: fakeResend(async (payload) => {
+    const { body, headers } = await signedResendWebhook(WEBHOOK_SECRET, payload);
+    await worker.fetch(new Request("https://saas.oneclicksolution.online/api/email/v1/webhooks/resend", { method: "POST", headers, body }), env, { waitUntil: () => {} });
+  }),
+  PAYMENT_GATEWAY: "test", PAYMENT_TEST_SECRET: "synthetic-local-test-secret-" + crypto.randomUUID(),
+  LEGACY_BRIDGE_ENABLED: "true", SUPABASE_URL: "https://synthetic-legacy.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_synthetic", SUPABASE_BRIDGE_EMAIL: "bridge@synthetic.test",
+  SUPABASE_BRIDGE_PASSWORD: BRIDGE_PASSWORD, SUPABASE_BRIDGE_TOTP_SECRET: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", SUPABASE_TRANSPORT: fakeLegacySupabase(BRIDGE_PASSWORD),
   ASSETS: {
     async fetch(req) {
       const p = normalize(decodeURIComponent(new URL(req.url).pathname)).replace(/^([/\\])+/, "");
@@ -46,7 +59,7 @@ async function seed() {
   };
   const a = await mk("AURORA-TEX", "Aurora Synthetic Textiles Pvt Ltd", "Aurora Textiles", "Asha Example", "asha@aurora.synthetic.test", std, "paid", 120);
   await o("POST", `/api/v1/clients/${a.id}/lifecycle`, { revision: 2, action: "start_onboarding" });
-  const inv = await o("POST", `/api/v1/clients/${a.id}/invitations`, { email: "admin@aurora.synthetic.test", full_name: "Ravi Example", role: "client_admin" });
+  const inv = await o("POST", `/api/v1/clients/${a.id}/invitations`, { email: "admin@aurora.synthetic.test", full_name: "Ravi Example", role: "client_admin", send_email: false });
   await hrCall(env, "/api/hr/v1/invitations/redeem", { token: inv.invite_url.split("#token=")[1], email: "admin@aurora.synthetic.test", hr_user_ref: "hr-synthetic-1" });
   await o("POST", `/api/v1/clients/${a.id}/lifecycle`, { revision: 4, action: "activate" });
   await o("PUT", `/api/v1/clients/${a.id}/branding`, { revision: 5, brand_name: "Aurora HR", primary_color: "#1f6feb", accent_color: "#0b2545" });
